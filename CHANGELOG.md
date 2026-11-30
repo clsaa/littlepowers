@@ -4,6 +4,25 @@ All notable changes are recorded here. The project follows [Semantic Versioning]
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-11-30
+
+### Added
+
+- `doctor --host-observations` reports plugin registration, skill discovery,
+  and actual Hook delivery from independent current-session observations.
+  Hook delivery is scoped to the worktree, workflow, and revision.
+- A four-step local acceptance fixture exercises entry, supplemental input,
+  cross-worktree handoff, and durable result readback. It compares affected
+  rechecks with a full rerun and confirms the rejection of superseded passes.
+
+### Changed
+
+- Implementation plans preserve dependencies and real blockers. Estimates
+  require an explicit scheduling request, and approved execution windows have
+  their own source and time bounds.
+- Recovery guidance covers the ledger path when Qoder BYOK task tracking is
+  unavailable.
+
 ## [1.6.0] - 2026-10-31
 
 ### Added
@@ -526,7 +545,9 @@ The first stable release. Multi-host support (Codex, Claude Code, Qoder, OpenCod
 
 - Created the initial Codex plugin and planning workflow.
 
-[Unreleased]: https://github.com/clsaa/littlepowers/compare/v1.5.1...HEAD
+[Unreleased]: https://github.com/clsaa/littlepowers/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/clsaa/littlepowers/compare/v1.6.0...v1.7.0
+[1.6.0]: https://github.com/clsaa/littlepowers/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/clsaa/littlepowers/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/clsaa/littlepowers/compare/v1.4.3...v1.5.0
 [1.4.3]: https://github.com/clsaa/littlepowers/compare/v1.4.2...v1.4.3

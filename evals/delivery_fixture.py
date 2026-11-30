@@ -114,13 +114,13 @@ def mutate(root, case):
     return ['history'] if case == 'cold' else []
 
 
-def context(root, profile, receipts, changed):
+def context(root, profile, receipts, changed, *, claims=CLAIMS, data='declared records.json'):
     current = {}
     for c in profile['checks']:
         current[c['id']] = dict(check_digest=delivery.check_digest(c),
-            acceptance_digest=digest(CLAIMS),
+            acceptance_digest=digest(claims),
             inputs=capture_verification_inputs(root, files=c['inputs'], absent=[]),
-            environment=platform.python_version(), data='declared records.json',
+            environment=platform.python_version(), data=data,
             permissions='temporary-local-only', inventory=digest(sorted(c['inputs'])), complete=True)
     verified = []
     for row in receipts.values():
@@ -129,7 +129,7 @@ def context(root, profile, receipts, changed):
             if path.is_file() and 'sha256:' + hashlib.sha256(path.read_bytes()).hexdigest() == proof['sha256']:
                 verified.append(copy.deepcopy(proof))
     return dict(project_id=profile['project_id'], workflow_id='paired-run',
-        profile_digest=digest(profile), stage='development', required_claims=CLAIMS,
+        profile_digest=digest(profile), stage='development', required_claims=claims,
         required_checks=[], fresh_checks=[], changed_boundaries=changed, impact_complete=True,
         tools=['python'], now=now(), current=current,
         latest_attempts={key: r['attempt_id'] for key, r in receipts.items()}, verified_evidence=verified)

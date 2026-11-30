@@ -6,6 +6,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'evals'))
 from delivery_benchmark import benchmark
 from delivery_fixture import CASES, CLAIMS
+from workflow_journey import STATE_CLI, run_journey
 
 
 class DeliveryEvalTests(unittest.TestCase):
@@ -54,6 +55,18 @@ class DeliveryEvalTests(unittest.TestCase):
                 self.assertLess(row['measured_after'], row['measured_before'])
                 self.assertTrue(all(row['invariants'].values()))
                 self.assertEqual(row['fallback'], 'last_still_valid_strategy_or_conservative_default')
+
+    def test_user_journey_preserves_approval_and_readback_with_fewer_rechecks(self):
+        report = run_journey(STATE_CLI)
+
+        self.assertEqual(report['coverage']['passed'], report['coverage']['required'])
+        self.assertEqual(report['rechecks']['ran'], ['handoff', 'readback'])
+        self.assertEqual(report['rechecks']['reused'], ['entry', 'supplemental-input'])
+        self.assertEqual(report['user_interventions'], {'supplemental_input': 1, 'approval': 1, 'extra': 0})
+        self.assertEqual(report['evidence']['initial-handoff.json']['observed']['review_status'], 'waiting')
+        self.assertEqual(report['evidence']['defect-readback.json']['result'], 'fail')
+        self.assertEqual(report['stale_pass_rejected'], 'latest_attempt_unknown_or_different')
+        self.assertEqual(report['evidence']['repair-readback.json']['result'], 'pass')
 
 
 if __name__ == '__main__':

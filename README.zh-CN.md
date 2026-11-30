@@ -152,10 +152,10 @@ Codex CLI 0.152.0 起默认关闭计划工具。需要原生清单时，在 Code
 其中的 `enabled = true`），随后新建会话；若桌面端仍沿用旧配置，再重启应用。
 这不会更改模型/思考强度或开启子 Agent，Littlepowers 不会未经允许自动修改配置。
 
-按精确 tag 安装 1.6.0：
+按精确 tag 安装 1.7.0：
 
 ```bash
-codex plugin marketplace add clsaa/littlepowers --ref v1.6.0
+codex plugin marketplace add clsaa/littlepowers --ref v1.7.0
 codex plugin add littlepowers@littlepowers
 ```
 
@@ -178,10 +178,10 @@ Codex 的 Queue 用于延迟消息，`/side` 或 `/btw` 用于无关问题。Lit
 使用 tag 固定的本地 marketplace 安装精确版本：
 
 ```bash
-git clone --depth 1 --branch v1.6.0 \
+git clone --depth 1 --branch v1.7.0 \
   https://github.com/clsaa/littlepowers.git \
-  /absolute/path/littlepowers-v1.6.0
-claude plugin marketplace add /absolute/path/littlepowers-v1.6.0
+  /absolute/path/littlepowers-v1.7.0
+claude plugin marketplace add /absolute/path/littlepowers-v1.7.0
 claude plugin install littlepowers@littlepowers
 ```
 
@@ -211,13 +211,17 @@ python3 /path/to/littlepowers/scripts/littlepowers_review_runner.py schedule \
 
 Qoder CLI 与 Qoder IDE 共用同一套插件结构。
 
+Qoder 桌面版可从 [GitHub 发行页](https://github.com/clsaa/littlepowers/releases/tag/v1.7.0)
+下载 `littlepowers-qoder-v1.7.0.zip`，在 **扩展 → 添加插件 → 导入插件** 中导入。
+在新任务中选择本机工作区，即可使用工作区恢复。
+
 使用 tag 固定的本地检出安装精确版本：
 
 ```bash
-git clone --depth 1 --branch v1.6.0 \
+git clone --depth 1 --branch v1.7.0 \
   https://github.com/clsaa/littlepowers.git \
-  /absolute/path/littlepowers-v1.6.0
-qodercli plugins install /absolute/path/littlepowers-v1.6.0
+  /absolute/path/littlepowers-v1.7.0
+qodercli plugins install /absolute/path/littlepowers-v1.7.0
 ```
 
 本地检出可用 `qodercli plugins install /path/to/littlepowers` 安装。重启会话或执行 `/skills reload`，并先检查插件 Hook 再信任。Qoder IDE 通过 Marketplace 面板安装，或导入本地插件目录。
@@ -242,7 +246,7 @@ qodercli plugins install /absolute/path/littlepowers-v1.6.0
 
 ```json
 {
-  "plugin": ["littlepowers@git+https://github.com/clsaa/littlepowers.git#v1.6.0"]
+  "plugin": ["littlepowers@git+https://github.com/clsaa/littlepowers.git#v1.7.0"]
 }
 ```
 
@@ -340,33 +344,33 @@ schema-4 当前 ledger；若要回退到 1.2，应先取消开放的 Review Gate
 ```bash
 codex plugin remove littlepowers@littlepowers
 codex plugin marketplace remove littlepowers
-codex plugin marketplace add clsaa/littlepowers --ref v1.6.0
+codex plugin marketplace add clsaa/littlepowers --ref v1.7.0
 codex plugin add littlepowers@littlepowers
 ```
 
 回滚时把 `--ref` 换成目标旧 tag。Claude Code 使用独立的 tag 检出作为 marketplace：
 
 ```bash
-git clone --depth 1 --branch v1.6.0 \
+git clone --depth 1 --branch v1.7.0 \
   https://github.com/clsaa/littlepowers.git \
-  /absolute/path/littlepowers-v1.6.0
+  /absolute/path/littlepowers-v1.7.0
 claude plugin uninstall littlepowers@littlepowers
 claude plugin marketplace remove littlepowers
-claude plugin marketplace add /absolute/path/littlepowers-v1.6.0
+claude plugin marketplace add /absolute/path/littlepowers-v1.7.0
 claude plugin install littlepowers@littlepowers
 ```
 
 Qoder CLI 直接安装同一个 tag 检出：
 
 ```bash
-git clone --depth 1 --branch v1.6.0 \
+git clone --depth 1 --branch v1.7.0 \
   https://github.com/clsaa/littlepowers.git \
-  /absolute/path/littlepowers-v1.6.0
+  /absolute/path/littlepowers-v1.7.0
 qodercli plugins uninstall littlepowers
-qodercli plugins install /absolute/path/littlepowers-v1.6.0
+qodercli plugins install /absolute/path/littlepowers-v1.7.0
 ```
 
-OpenCode 把 git 插件 URL 的 `#v1.6.0` 后缀换成目标 tag，必要时强制刷新包缓存并重启。任何宿主更新后都应新建任务/会话，确认 11 个技能并运行管理技能的 `doctor`；插件 reload 不等于 ledger 迁移。
+OpenCode 把 git 插件 URL 的 `#v1.7.0` 后缀换成目标 tag，必要时强制刷新包缓存并重启。任何宿主更新后都应新建任务/会话，确认 11 个技能并运行管理技能的 `doctor`；插件 reload 不等于 ledger 迁移。
 
 ## 隐私与安全
 
@@ -397,6 +401,10 @@ Outcome Lock 与 Review Lease 只在 bind、park/resolve、阶段转换、resume
 ## 故障排查
 
 [1.4.0 候选版真实 Codex 测试](evals/results/2026-09-20-v1.4.0-codex-live.md)覆盖小改动路由、批准门禁、中断与恢复，并修复了把 worker 指令误报为原生 leaf 限制的问题。当前宿主无法提供有效工具禁用或深度限制时，委派会回退为单 Agent。
+
+Codex、Qoder 桌面和 Qoder CLI 可用 `doctor --host-observations` 分别报告当前
+会话的插件登记、技能发现和 Hook 实际注入情况。输入格式及宿主任务清单不可用时
+的账本恢复方式见[管理技能](skills/managing-littlepowers/SKILL.md)。
 
 先运行管理技能的 `doctor` 流程。常见原因：
 

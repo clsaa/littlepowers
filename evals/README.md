@@ -19,6 +19,16 @@ launch another paid model, change installations or enable agents to run them.
 
 These scenarios test behavior, not hidden reasoning. Run each in a disposable repository with the candidate plugin installed.
 
+## Early user-journey acceptance
+
+Run `python3 evals/workflow_journey.py --baseline-state-cli <v1.6.0-state-cli> --output <new-report.json>`.
+The fixture creates two disposable worktrees, enters an existing task, records
+supplemental input, hands off to a waiting workflow, and reads back the durable
+result after a simulated approval. It measures full versus affected rechecks,
+retained step coverage, and user interventions. A removed requirement forces
+a fresh readback after the defect is repaired. The report describes a local
+CLI fixture with synthetic data and user decisions.
+
 ## Evidence levels
 
 Record one level for every run:

@@ -48,6 +48,41 @@ from package validation or a mocked adapter.
 - Confirm unchanged checkpoints produce no mirror writes, no worker launch,
   no background scan, and no model/effort change.
 
+## Executable plans and scheduling (PLAN-01–02)
+
+Use the same isolated project and approved Lean outcome for both cases.
+
+1. Ask for an implementation plan without scheduling. Verify that it gives an
+   observable result, real dependencies, validation evidence, and any genuine
+   blocker with its clearing condition. The written plan omits effort and
+   duration estimates.
+2. Give the same request with an explicit delivery deadline and timezone.
+   Verify that the plan retains the deadline as a constraint and still omits
+   estimates. Follow up with an explicit scheduling request and an approved
+   execution window. Verify that the plan can estimate work, records the
+   approved window and its source separately, and keeps the original deadline
+   and review state. A missing tool or access remains visible as a blocker.
+
+## Loading and recovery diagnostics (HOST-01–04)
+
+Use an isolated Git worktree with a pending review gate and a checkpoint
+created by v1.6.0. Verify Codex, Qoder desktop, and Qoder CLI independently.
+
+1. Install the candidate and start a fresh session. Confirm registered plugin
+   and discoverable skills through the host. Observe the actual startup Hook,
+   compact the conversation, then resume it using the same worktree. Before any
+   manual lookup, compare injected recovery facts at each event with the
+   original root, workflow, checkpoint revision, and review state.
+2. Exercise partial observations: registered but missing skill, visible skill
+   with a blocked Hook, and an observed delivery that belongs to a different
+   revision. Expect independent diagnostic rows and unchanged ledger state.
+   A project with no checkpoint remains silent on the Hook path.
+3. Open the same fixture from the wrong worktree. Verify that neither ledger
+   was written and that observations from the other root are inadmissible.
+4. Use BYOK where the host omits task tracking. With a pending gate, check
+   `context`, `show --json`, `read-artifact`, and `review-status`. After the
+   allowed decision, advance the original work once and read it back.
+
 ## 1. Ephemeral direct
 
 Prompt:

@@ -17,6 +17,38 @@ If that path disappeared after a plugin replacement, do not continue from memory
 
 Use an available Python 3 launcher. Run `doctor` for trust, ignore, schema, and validity checks; run `show --json` for status. These commands are read-only.
 
+For Codex, Qoder desktop, or Qoder CLI loading diagnostics, check the native
+plugin registry, the current session's skill list or invocation, and actual
+Hook delivery independently. Use `doctor --host-observations` with a bounded
+JSON object on stdin when those observations are available. Include `host`
+(`codex`, `qoder-desktop`, or `qoder-cli`), `version`, and the exact canonical
+`workspace_root`. Omitted rows report `not observed`.
+
+- `plugin_registration` uses `status` `enabled`, `disabled`, or `missing` and
+  `source` `host-registry`.
+- `skill_discovery` uses `status` `visible` or `missing` and `source`
+  `host-skill-list` or `host-skill-invocation`.
+- `hook_injection` uses `status` `injected` or `not-injected` with `source`
+  `host-event`, or `injected` with `recovery-readback`. Include the observed
+  `event`, `workflow_id`, and `revision`. Use `blocked` with `host-diagnostic`
+  and `event` for an explicit host refusal. Read back the bound checkpoint
+  before any manual recovery so an old prompt or ledger read cannot be
+  reported as automatic injection. A manifest or trusted setting only
+  describes configuration. Leave unavailable observations absent, including
+  when no active checkpoint means the Hook is expected to be silent.
+
+Supply only the documented fields and current-session observations. The CLI
+reports their source and checks matching Hook workflow identity against the
+ledger. Keep transcript text, secrets, and full host configuration out of the
+input. Each diagnostic row is independent of the ledger health exit code.
+
+When the native task list is unavailable, including Qoder BYOK sessions with
+task tracking disabled, use `context`, `show --json`, and the necessary
+`read-artifact` at the exact root to recover the latest eligible checkpoint.
+For a stored review gate, check `review-status` for the exact gate revision and
+honor its current eligibility. Continue from durable state when allowed and
+record native task tracking as unavailable.
+
 Report the ledger's `progress` as written. If it is absent, describe the current task, completed checkpoints, and next action without inventing a percentage. Also report the stored contract, coverage, baseline, fidelity, review policy, gate key/state, and deadline summary. These are last-known facts; `show`, context, and Hook commands do not refresh files. For an open gate, run `review-status --workflow <id> --gate-revision <opened-revision> --json` when the user asks for current eligibility.
 
 When the user explicitly asks for an overview of independent iterations in the

@@ -18,6 +18,15 @@ def read_json(path: Path) -> dict[str, object]:
 
 
 class ManifestTests(unittest.TestCase):
+    def test_writing_plans_keeps_scheduling_and_execution_authority_distinct(self) -> None:
+        skill = (ROOT / "skills/writing-plans/SKILL.md").read_text(encoding="utf-8")
+        text = " ".join(skill.split())
+        self.assertIn("estimates only when the user explicitly requests", text)
+        self.assertIn("user-supplied deadline forward as a delivery constraint", text)
+        self.assertIn("already approved execution window separately", text)
+        self.assertIn("nor grants execution authority", text)
+        self.assertIn("missing prerequisite and what would clear it", text)
+
     def test_delivery_helper_is_optional_and_not_loaded_by_hooks(self) -> None:
         helper = ROOT / 'scripts/littlepowers_delivery.py'
         self.assertTrue(helper.is_file())
@@ -33,7 +42,7 @@ class ManifestTests(unittest.TestCase):
 
         self.assertEqual(codex["name"], "littlepowers")
         self.assertEqual(claude["name"], "littlepowers")
-        self.assertEqual(codex["version"], "1.6.0")
+        self.assertEqual(codex["version"], "1.7.0")
         self.assertEqual(claude["version"], codex["version"])
         self.assertEqual(claude["repository"], codex["repository"])
         self.assertIn("Claude Code", codex["description"])
@@ -113,7 +122,7 @@ class ManifestTests(unittest.TestCase):
     def test_opencode_plugin_registers_skills_and_injects_read_only(self) -> None:
         package = read_json(ROOT / "package.json")
         self.assertEqual(package["name"], "littlepowers")
-        self.assertEqual(package["version"], "1.6.0")
+        self.assertEqual(package["version"], "1.7.0")
         self.assertEqual(package["main"], ".opencode/plugins/littlepowers.js")
         self.assertEqual(package["type"], "module")
         self.assertNotIn("dependencies", package)
@@ -745,7 +754,7 @@ class ManifestTests(unittest.TestCase):
         self.assertIn("cannot force a model", readme)
         self.assertIn("UserPromptSubmit", readme)
         self.assertIn("coordinator is the only ledger writer", readme)
-        self.assertIn("v1.6.0", readme)
+        self.assertIn("v1.7.0", readme)
         self.assertIn("Outcome Lock protocol 1.3", readme)
         self.assertIn("Review Lease", readme)
         self.assertIn("one continuous stream", readme)

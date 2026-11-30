@@ -32,7 +32,15 @@ For an existing workflow, keep the artifact root already resolved by `using-litt
 - internal independently reversible units plus any rollback coupling;
 - ordered implementation steps within the outcome, not one task per operation;
 - exact validation commands, expected evidence, and a local, connected, or broad scope rationale that covers the rollback boundary;
-- any genuine user or external blocker.
+- any genuine user or external blocker, with the missing prerequisite and what would clear it.
+
+Keep ordinary plans ordered by dependency. Provide effort or elapsed-time
+estimates only when the user explicitly requests scheduling or an estimate.
+Carry a user-supplied deadline forward as a delivery constraint. Report an
+already approved execution window separately, using its approved bounds,
+timezone when stated, and source. A deadline alone neither requests an
+estimate nor grants execution authority. If a real dependency threatens a
+deadline, name it and the observable condition that would clear it.
 
 Order tasks as one continuous implementation stream. Mark the root coordinator as the only ledger writer; workers return evidence and do not checkpoint. Task boundaries represent coherent observable outcomes and real dependencies, not each edit, command, test or checkpoint. Keep internal rollback units small without turning them into product slices or staged delivery. Keep all inherited requirements in one workflow and one definition of done. Use focused checks for affected rollback units; reserve a broad suite for shared boundaries or the aggregate release/integration gate. Do not add tiny ceremonial steps, speculative full-file code, or placeholders.
 

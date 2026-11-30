@@ -18,7 +18,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath, PureWindowsPath
-from typing import Any, Iterable, Iterator
+from typing import Any, BinaryIO, Iterable, Iterator
 
 
 SCHEMA_VERSION = 4
@@ -101,6 +101,23 @@ PROJECT_MEMBER_KEYS = {"root", "label", "registered_at"}
 MAX_PROJECT_MEMBERS = 16
 MAX_PROJECT_ROOT_LENGTH = 2_048
 MAX_PROJECT_LABEL_LENGTH = 80
+MAX_DOCTOR_OBSERVATION_BYTES = 8 * 1024
+DOCTOR_HOST_CHECKS = {
+    "plugin_registration": ("plugin registration", {
+        "enabled": ("host-registry",),
+        "disabled": ("host-registry",),
+        "missing": ("host-registry",),
+    }),
+    "skill_discovery": ("skill discovery", {
+        "visible": ("host-skill-list", "host-skill-invocation"),
+        "missing": ("host-skill-list", "host-skill-invocation"),
+    }),
+    "hook_injection": ("Hook injection", {
+        "injected": ("host-event", "recovery-readback"),
+        "not-injected": ("host-event",),
+        "blocked": ("host-diagnostic",),
+    }),
+}
 REVIEW_MODES = {
     "blocking",
     "implementation_mandate",
@@ -6215,9 +6232,78 @@ def print_review_status(result: dict[str, Any], *, as_json: bool) -> None:
         print("reasons: " + ", ".join(result["reasons"]))
 
 
-def command_doctor(root: Path) -> bool:
+def read_doctor_observations(root: Path, stream: BinaryIO) -> dict[str, Any]:
+    """Read a bounded, explicit description of current-session host observations."""
+    payload = stream.read(MAX_DOCTOR_OBSERVATION_BYTES + 1)
+    if len(payload) > MAX_DOCTOR_OBSERVATION_BYTES:
+        raise StateError("doctor host observations exceed 8 KiB")
+    try:
+        document = json.loads(
+            payload.decode("utf-8"), object_pairs_hook=_json_without_duplicate_keys
+        )
+    except (ValueError, RecursionError, StateError) as exc:
+        raise StateError("doctor host observations must be unique-key UTF-8 JSON") from exc
+    if not isinstance(document, dict) or document.keys() - {
+        "host", "version", "workspace_root", *DOCTOR_HOST_CHECKS,
+    }:
+        raise StateError("invalid doctor host observation fields")
+    if document.get("host") not in ("codex", "qoder-desktop", "qoder-cli"):
+        raise StateError("doctor host must be codex, qoder-desktop, or qoder-cli")
+    version = document.get("version")
+    if not isinstance(version, str) or not re.fullmatch(r"[\w.+-]{1,64}", version, re.ASCII):
+        raise StateError("invalid doctor host version")
+    if document.get("workspace_root") != str(root):
+        raise StateError("doctor host observations belong to a different workspace root")
+
+    for key, (_, allowed_sources) in DOCTOR_HOST_CHECKS.items():
+        if key not in document:
+            continue
+        row = document[key]
+        required = {"status", "source"}
+        if key == "hook_injection":
+            required.add("event")
+            if isinstance(row, dict) and row.get("status") != "blocked":
+                required.update(("workflow_id", "revision"))
+        if not isinstance(row, dict) or row.keys() != required:
+            raise StateError(f"invalid doctor observation fields for {key}")
+        status = row["status"]
+        if not isinstance(status, str) or row["source"] not in allowed_sources.get(status, ()):
+            raise StateError(f"invalid doctor observation source or status for {key}")
+        if key == "hook_injection":
+            if row["event"] not in ("SessionStart", "PostCompact", "UserPromptSubmit"):
+                raise StateError("invalid doctor Hook observation event")
+            if status != "blocked" and (
+                not isinstance(row["workflow_id"], str)
+                or type(row["revision"]) is not int
+                or row["revision"] < 0
+            ):
+                raise StateError("doctor Hook observation requires a workflow and revision")
+    return document
+
+
+def print_doctor_observations(
+    observations: dict[str, Any], state: dict[str, Any] | None
+) -> None:
+    print(f"host observations: {observations['host']} {observations['version']}")
+    for key, (label, _) in DOCTOR_HOST_CHECKS.items():
+        row = observations.get(key)
+        if row is None:
+            print(f"{label}: not observed")
+        elif key == "hook_injection" and row["status"] != "blocked" and (
+            state is None
+            or state["status"] not in ACTIVE_STATUSES
+            or (row["workflow_id"], row["revision"]) != (state["workflow_id"], state["revision"])
+        ):
+            print(f"{label}: not observed (observation does not match an active checkpoint)")
+        else:
+            event = f", {row['event']}" if key == "hook_injection" else ""
+            print(f"{label}: {row['status']} (reported by {row['source']}{event})")
+
+
+def command_doctor(root: Path, observations: dict[str, Any] | None = None) -> bool:
     checks: list[tuple[str, bool, str]] = []
     directory = state_directory(root)
+    state = None
     try:
         inspected = _inspect_state_directory(root, create=False)
         checks.append(
@@ -6313,6 +6399,8 @@ def command_doctor(root: Path) -> bool:
 
     for name, passed, detail in checks:
         print(f"{'ok' if passed else 'error'}: {name}: {detail}")
+    if observations is not None:
+        print_doctor_observations(observations, state)
     return all(passed for _, passed, _ in checks)
 
 
@@ -6522,7 +6610,11 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser(
         "snapshot", help="Hash one bounded Git review candidate without mutation"
     )
-    subparsers.add_parser("doctor", help="Check ledger safety and validity")
+    doctor = subparsers.add_parser("doctor", help="Check ledger safety and validity")
+    doctor.add_argument(
+        "--host-observations", action="store_true",
+        help="Read current-session host observations as a JSON object from stdin",
+    )
     return parser
 
 
@@ -6612,7 +6704,11 @@ def main(argv: list[str] | None = None) -> int:
                 )
             )
         elif args.command == "doctor":
-            return 0 if command_doctor(root) else 2
+            observations = (
+                read_doctor_observations(root, sys.stdin.buffer)
+                if args.host_observations else None
+            )
+            return 0 if command_doctor(root, observations) else 2
         else:  # pragma: no cover - argparse guards this branch
             parser.error(f"unknown command: {args.command}")
     except StateConflict as exc:
