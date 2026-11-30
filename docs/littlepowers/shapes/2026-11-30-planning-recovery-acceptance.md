@@ -20,15 +20,23 @@
 
 ## 迭代计划
 
-2026-11-30，采用 Compact。按用户提供的简报覆盖全部三项产品成果，并落实其后续提出的 GitHub 正式发布。产品范围沿用简报（No scope delta）。先固定测试基线与用户路径，接着完成两项 P0，再用 P1 的集成走查确认完整交付。
+2026-11-30，采用 Compact。按用户提供的简报实现三项产品成果，并落实其后续提出的 GitHub 正式发布。先固定测试基线与用户路径，接着完成两项 P0，再用 P1 的集成走查确认交付。
 
-截至 2026-11-30，Littlepowers 的最新公开稳定版为 2026-10-31 发布的 `v1.6.0`，tag 指向 `035e161bcbae52842523c8df34e2bc6286dc32f8`。该版 `doctor` 检查账本与项目索引，已有逐项证据选择与复用。工程约束沿用 schema 4、Outcome Lock 1.3 和现有 Review Lease。Hook 保持只读、无网络和无会话记录访问，根协调者持有账本写权限。[公开发行记录](https://github.com/clsaa/littlepowers/releases/latest) · [现有 doctor](../../../scripts/littlepowers_state.py#L6218) · [1.6.0 发布审计](../evidence/2026-10-31-v1.6.0-release.md) · [仓库约束](../../../AGENTS.md)
+规划基线为 2026-10-31 发布的 `v1.6.0`，tag 指向 `035e161bcbae52842523c8df34e2bc6286dc32f8`。该版 `doctor` 检查账本与项目索引，已有逐项证据选择与复用。工程约束沿用 schema 4、Outcome Lock 1.3 和现有 Review Lease。Hook 保持只读、无网络和无会话记录访问，根协调者持有账本写权限。[基线发行记录](https://github.com/clsaa/littlepowers/releases/tag/v1.6.0) · [基线 doctor](https://github.com/clsaa/littlepowers/blob/v1.6.0/scripts/littlepowers_state.py#L6218) · [1.6.0 发布审计](../evidence/2026-10-31-v1.6.0-release.md) · [仓库约束](../../../AGENTS.md)
+
+### 本次发布的验收调整
+
+用户在继续发布时明确指示「先不用qoder测试」。
+
+- **调整** 本次采纳已完成的 Codex、Qoder CLI 和本地回归证据，并提供已验证与延后的测试范围。
+- **延后** 余下的 Qoder 桌面启动、压缩、恢复及模型回归，以及真实 BYOK 会话。
+- **新增和移除** 无。本次发布包含三端诊断、Qoder 桌面安装包和基于账本的恢复路径。
 
 ### 实施前固定基线
 
 - 在隔离的 Git worktree 和宿主测试会话中，先用 `v1.6.0` 记录规划样例、三端加载能力与用户路径首轮结果。准备一份已有 checkpoint、产物和待审门禁的 1.6.0 测试账本，候选版用它验证旧状态恢复。记录宿主版本、插件包摘要、模型、根目录、工作流 ID、revision、门禁及下一步。
-- 优先用 1.6.0 验证 Qoder 桌面 0.5.21 的本地包导入、技能发现和压缩后注入。桌面文档列出 ZIP 导入和 `PostCompact`，现有共享清单依赖 `SessionStart` 的 `compact` 匹配。先采集实际事件与注入证据，再决定候选版需要哪些打包、事件或响应适配。[Qoder 桌面插件](https://docs.qoder.com/qoder/plugins) · [Qoder 桌面 Hooks](https://docs.qoder.com/qoder/hooks) · [现有 Hook 清单](../../../hooks/hooks.json)
-- 规划时读到的本地二进制包括 ChatGPT.app 26.1027.51404、Codex CLI 0.147.0、Qoder.app 0.3.4 和 Qoder CLI 1.1.19。目标矩阵因此需要具备表中版本和对应模型的测试环境。账号、组织策略或可观测性造成的缺口按具体用例记为阻塞。三端与目标账号用例的现场结论在实施时采集。
+- 用已验签的 Qoder 桌面 0.5.21 完成候选 ZIP 导入和启用的观测。桌面注入和模型用例随本次发布验收调整延后。[Qoder 桌面插件](https://docs.qoder.com/qoder/plugins) · [Qoder 桌面 Hooks](https://docs.qoder.com/qoder/hooks) · [现有 Hook 清单](../../../hooks/hooks.json)
+- 规划时读到的本地二进制包括 ChatGPT.app 26.1027.51404、Codex CLI 0.147.0、Qoder.app 0.3.4 和 Qoder CLI 1.1.19。实测使用另行取得的目标版本，最终记录带上实际版本与证据范围。
 
 ### T1 · P0 · 产出可直接执行的计划（OUT-001）
 
@@ -39,15 +47,15 @@
 ### T2 · P0 · 诊断并恢复三端工作流（OUT-002）
 
 - 扩展 `doctor`，保留默认账本检查和退出码。宿主诊断按需使用当前会话的有界观测，逐条呈现插件登记、技能可发现性、Hook 实际注入，以及观测来源和缺口。登记以原生清单或安装面板为证据，发现以该会话的技能清单或实际调用为证据，注入以匹配当前根、工作流和事件的宿主接收记录或真实恢复回读为证据。区分明确禁用、缺少观测和已验证。回归已登记但技能不可见、技能可见但 Hook 未注入，以及空账本时 Hook 静默。
-- 三端各从候选包安装后开新会话，走一遍启动 → 实际压缩 → 恢复。在手动读取账本前验证自动恢复，逐次对照原工作流 ID、规范化根目录、revision、待审状态和下一步。显式人工审批按现有规则推进，错误根目录样例核对两个账本都没有被误写。证据 `host:startup-compact-resume`。
-- 用 Qoder CLI 跑一次真实 BYOK 会话，观测宿主任务跟踪不可用后，通过已绑定根目录的 `context`、`show --json` 和所需的 `read-artifact` 回到原 checkpoint。用 `review-status` 核实待审门禁，按账本继续允许的下一步，并回读 checkpoint 确认推进一次。Qoder CLI 1.1.99 的发布记录明确提到 BYOK 会关闭会话内任务跟踪。证据 `host:byok-ledger-resume`。[Qoder CLI 发布记录](https://changelog.qoder.com/cli)
+- 用 Codex 桌面随附 App Server 的真实 Hook 事件验证启动、压缩后首条请求和恢复，保留 Qoder CLI 已完成的同链路记录。在手动读取账本前核对原工作流 ID、规范化根目录、revision、待审状态和下一步。显式人工审批按现有规则推进，错误根目录样例核对两个账本都没有被误写。证据 `host:startup-compact-resume`。
+- 保留任务跟踪不可用的模拟记录。通过已绑定根目录的 `context`、`show --json` 和所需的 `read-artifact` 回到原 checkpoint，用 `review-status` 核实待审门禁，按账本继续获准的下一步并回读一次推进。真实 BYOK 会话延后。证据 `test:unavailable-task-tools`。[Qoder CLI 发布记录](https://changelog.qoder.com/cli)
 - 主要位置为 `scripts/littlepowers_state.py`、`skills/managing-littlepowers/SKILL.md`、`tests/test_hook.py`、`tests/test_state.py`。以原生事件证据决定 `hooks/` 与宿主包清单是否需要适配。回滚时成对撤回受影响宿主的清单和事件适配，使用基线测试账本重验恢复。证据 `test:doctor-observations`。
 
 | 实测面 | 2026-11-28 固定基线 | 模型与执行方式 |
 | --- | --- | --- |
 | Codex | 桌面 26.1120、CLI 0.172.0 | 桌面用 GPT-6.2 Sol 跑完整链路，Astra 跑同一恢复断言。CLI 用于辅助诊断和隔离插件验证。 |
-| Qoder 桌面 | Qoder.app 0.5.21 | Auto 跑完整链路，账号可用时用 Qwen4-Max 复验恢复。IDE 1.42.1 留作仓库原有兼容回归的参考版本。 |
-| Qoder CLI | 1.1.101 | 先以目标账号的 `qodercli --list-models` 为准，Auto 跑完整链路，Qwen4-Max 复验恢复，并记录独立 BYOK 用例。 |
+| Qoder 桌面 | Qoder.app 0.5.21 | 已完成 ZIP 导入和启用。其余桌面链路与 Auto、Qwen4-Max 回归延后。IDE 1.42.1 为参考版本。 |
+| Qoder CLI | 1.1.101 | 保留 Auto 启动和压缩、Qwen4-Max 恢复的实测。真实 BYOK 用例延后。 |
 
 报告记录每次所选模型和宿主可观测的实际模型。表中版本是简报固定基线。目标版、目标模型或宿主事件无法取得时，记录产品、版本、缺口、证据和解除条件。[OpenAI 官方版本](https://learn.chatgpt.com/docs/changelog) · [OpenAI 官方模型](https://learn.chatgpt.com/docs/model-selection#how-to-think-about-models-and-reasoning-effort) · [Qoder 桌面](https://changelog.qoder.com/app) · [Qoder IDE](https://changelog.qoder.com/ide) · [Qoder CLI](https://changelog.qoder.com/cli) · [Qwen4-Max 公告](https://forum.qoder.com/t/qwen4-max-is-here-with-day-0-support-in-qoder/14076)
 
@@ -59,7 +67,7 @@
 
 ### 验证与完成条件
 
-在候选检出中执行针对性回归。T1 额外保留两份真实规划输出，T2 额外保留三端和 BYOK 的现场记录，T3 额外保留逐步结果与新旧回执。全量测试在集成后执行。发布前执行仓库规定的官方技能、Codex 插件及 Claude strict 校验，并重跑 Qoder 插件校验。[仓库约束](../../../AGENTS.md)
+在候选检出中执行针对性回归。T1 保留真实规划输出，T2 保留已完成的宿主记录与明确延后的项目，T3 保留逐步结果与新旧回执。全量测试在集成后执行。发布前执行仓库规定的官方技能、Codex 插件及 Claude strict 校验，并核对最终 Qoder 安装包与已通过插件校验的候选包字节一致。[仓库约束](../../../AGENTS.md)
 
 ```bash
 python3 -m unittest discover -s tests -p 'test_manifests.py' -v
@@ -81,7 +89,10 @@ python3 -m unittest discover -s tests -v
 {
   "route": "compact",
   "sources": [],
-  "scope_delta": {"status": "none", "consequences": []},
+  "scope_delta": {
+    "status": "proposed",
+    "consequences": ["按用户明确指示，延后剩余 Qoder 桌面和真实 BYOK 实测，沿用既有 Qoder CLI、安装包与本地回退证据。"]
+  },
   "baseline": {"requirement": "not_applicable", "source_ids": []},
   "review": {"code_quality_required": true},
   "outcomes": [
@@ -92,8 +103,8 @@ python3 -m unittest discover -s tests -v
     },
     {
       "id": "OUT-002",
-      "title": "doctor 分项呈现插件登记、技能可发现与 Hook 实际注入。Codex、Qoder 桌面、Qoder CLI 证实启动、压缩、恢复后保有原工作流、项目根和审批状态，BYOK 缺少任务面板时仍可从账本继续",
-      "disposition": "active"
+      "title": "doctor 分项呈现插件登记、技能可发现与 Hook 实际注入。以 Codex 和已完成的 Qoder CLI 实测验证会话恢复，验证任务清单缺失时的账本回退。延后余下 Qoder 桌面和真实 BYOK 实测",
+      "disposition": "changed"
     },
     {
       "id": "OUT-003",
@@ -116,7 +127,7 @@ python3 -m unittest discover -s tests -v
 {
   "mappings": [
     {"outcome": "OUT-001", "tasks": ["T1"], "evidence": ["test:plan-scheduling"]},
-    {"outcome": "OUT-002", "tasks": ["T2"], "evidence": ["test:doctor-observations", "host:startup-compact-resume", "host:byok-ledger-resume"]},
+    {"outcome": "OUT-002", "tasks": ["T2"], "evidence": ["test:doctor-observations", "host:startup-compact-resume", "test:unavailable-task-tools"]},
     {"outcome": "OUT-003", "tasks": ["T3"], "evidence": ["interaction:four-step-journey", "test:affected-check-reuse"]},
     {"outcome": "OUT-004", "tasks": ["T4"], "evidence": ["build:release-candidate", "host:github-stable-release"]}
   ]
