@@ -237,6 +237,38 @@ class ReviewRunnerTests(unittest.TestCase):
         )
         self.assertEqual(status["status"], "completed")
         self.assertEqual(status["exit_code"], 0)
+        self.assertEqual(status["gate_outcome"], "open")
+        self.assertTrue(status["manual_recovery"])
+
+    def test_status_reads_only_the_exact_gate_resolution_without_changing_job(self) -> None:
+        state = self.create_window()
+        self.schedule(state)
+        gate_revision = state["review"]["gate"]["opened_revision"]
+        arguments = dict(root_text=str(self.root), workflow=state["workflow_id"], gate_revision=gate_revision)
+        job = next((self.root / ".littlepowers/review-jobs").glob("*.json"))
+        original = job.read_bytes()
+        with mock.patch.object(state_module, "review_gate_status", side_effect=self.eligible_status):
+            resolved = state_module.command_resolve_review(
+                self.writer(state, kind="window_expired", observed_no_intervention=True), self.root
+            )
+        result = runner.job_status(**arguments)
+        self.assertEqual(result["gate_outcome"], "window_expired")
+        self.assertFalse(result["manual_recovery"])
+        for other, expected in (
+            (None, "state_unavailable"),
+            (resolved | {"workflow_id": str(uuid.uuid4())}, "workflow_changed"),
+            (resolved | {"review": {"gate": None, "last_resolution": None}}, "unconfirmed"),
+            (resolved | {"review": {"gate": {"opened_revision": gate_revision + 1},
+                                     "last_resolution": None}}, "gate_changed"),
+            (resolved | {"review": {"gate": None, "last_resolution": {
+                "opened_revision": gate_revision + 1, "kind": "window_expired",
+            }}}, "unconfirmed"),
+        ):
+            with mock.patch.object(state_module, "load_state", return_value=other):
+                result = runner.job_status(**arguments)
+                self.assertEqual(result["gate_outcome"], expected)
+                self.assertTrue(result["manual_recovery"])
+        self.assertEqual(job.read_bytes(), original)
 
     def test_concurrent_replayed_children_claim_exactly_one_host_call(self) -> None:
         state = self.create_window()
@@ -304,6 +336,8 @@ class ReviewRunnerTests(unittest.TestCase):
         )
         self.assertEqual(status["status"], "stale")
         self.assertEqual(status["error"], "gate_no_gate")
+        self.assertEqual(status["gate_outcome"], "cancelled")
+        self.assertFalse(status["manual_recovery"])
 
     def test_timeout_records_bounded_failure_without_retry(self) -> None:
         state = self.create_window()

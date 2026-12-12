@@ -7,6 +7,15 @@
 
 [简体中文](README.zh-CN.md)
 
+[Download v1.8.0](https://github.com/clsaa/littlepowers/releases/tag/v1.8.0) · [Install](#install-the-local-v180-package) · [Upgrade](#update-and-roll-back)
+
+**[v1.8.0](docs/releases/v1.8.0.md)** recovers a current
+checkpoint on supported forks and Qoder CLI `/new`, distinguishes loaded
+plugins from cached copies, and checks native stage results against the
+approved plan. [Native workflow checks](references/native-workflows.md)
+are optional for Codex Persistent, Claude Code workflows, Qoder Forge and
+manual OpenCode runs. Only the coordinator can accept results.
+
 Littlepowers is a proportional planning, recovery, and engineering-discipline protocol for Codex, Claude Code, Qoder, and OpenCode. It helps an agent shape consequential work before coding, recover the last durable checkpoint after an interruption, debug from evidence, review material changes, verify completion at the actual impact scope, and opt into native subagents only when parallel work is likely to pay for itself.
 
 It is inspired by [Superpowers](https://github.com/obra/superpowers), but it is an independent implementation with no runtime dependency or affiliation.
@@ -86,7 +95,7 @@ All tracked routes use a worktree-local `.littlepowers/state.json` ledger. The s
 
 Three read-only hook boundaries expose that ledger to the host:
 
-- `SessionStart` provides a bounded snapshot after startup, resume, clear, or compaction.
+- `SessionStart` refreshes the checkpoint at startup, resume, clear, compaction, supported forks and Qoder CLI `/new`. Forks and new conversations inherit no authority. Reconcile the root and any handoff before continuing.
 - `UserPromptSubmit` provides a shorter reminder before each supported prompt.
 - `SubagentStart` marks the parent workflow as coordinator-owned and read-only for workers.
 
@@ -164,6 +173,30 @@ See the [capability matrix](docs/capability-matrix.md) for exact boundaries.
 - Python 3.9 or later
 - Git Bash on Windows for the shared plugin hook launcher
 
+## Install the local v1.8.0 package
+
+Extract [`littlepowers-v1.8.0.zip`](https://github.com/clsaa/littlepowers/releases/download/v1.8.0/littlepowers-v1.8.0.zip) to a stable location. Choose just the
+commands for your host. The outer folder provides a local Codex marketplace.
+The nested `littlepowers` folder is the plugin. If a marketplace with the
+same name already exists, follow [update and rollback](#update-and-roll-back)
+at a new session boundary. Use [SHA256SUMS](https://github.com/clsaa/littlepowers/releases/download/v1.8.0/SHA256SUMS) to verify either archive.
+
+```bash
+# Codex
+codex plugin marketplace add /absolute/path/littlepowers-v1.8.0
+codex plugin add littlepowers@littlepowers
+
+# Claude Code
+claude plugin marketplace add /absolute/path/littlepowers-v1.8.0/littlepowers
+claude plugin install littlepowers@littlepowers
+
+# Qoder CLI
+qoder plugins install /absolute/path/littlepowers-v1.8.0/littlepowers
+```
+
+For Qoder desktop use the separate [`littlepowers-qoder-v1.8.0.zip`](https://github.com/clsaa/littlepowers/releases/download/v1.8.0/littlepowers-qoder-v1.8.0.zip).
+Review the hooks and start a fresh session.
+
 ## Install in Codex
 
 ### Native checklist visibility
@@ -183,12 +216,12 @@ start a new task/session. Restart the desktop host if it retains old settings.
 This does not change model/effort or enable subagents; Littlepowers never
 changes this setting without permission.
 
-### Install the released plugin
+### Install from a published tag
 
-Install the 1.7.0 release by its exact tag:
+Pin the exact release tag.
 
 ```bash
-codex plugin marketplace add clsaa/littlepowers --ref v1.7.0
+codex plugin marketplace add clsaa/littlepowers --ref v1.8.0
 codex plugin add littlepowers@littlepowers
 ```
 
@@ -208,17 +241,21 @@ $littlepowers:managing-littlepowers Run doctor and show the active workflow.
 
 For repository-wide defaults, copy [the optional AGENTS.md snippet](assets/agents-snippet.md) into the project's `AGENTS.md`. Use `~/.codex/AGENTS.md` only when you want the behavior in every repository.
 
-Codex Queue defers a follow-up; `/side` or `/btw` isolates an unrelated question. Littlepowers does not use `/goal` because that would create a second objective source.
+Use Queue for a deferred follow-up and a side question for unrelated work.
+On [supported desktop builds](https://learn.chatgpt.com/docs/long-running-work?surface=app),
+`/goal` can enable Persistent mode like `/persistent`. Other builds may
+offer legacy Goal with its own objective. Keep a single approved objective
+and respect pauses, corrections and open reviews in either mode.
 
 ## Install in Claude Code
 
 For an exact release, use a tag-pinned local marketplace checkout:
 
 ```bash
-git clone --depth 1 --branch v1.7.0 \
+git clone --depth 1 --branch v1.8.0 \
   https://github.com/clsaa/littlepowers.git \
-  /absolute/path/littlepowers-v1.7.0
-claude plugin marketplace add /absolute/path/littlepowers-v1.7.0
+  /absolute/path/littlepowers-v1.8.0
+claude plugin marketplace add /absolute/path/littlepowers-v1.8.0
 claude plugin install littlepowers@littlepowers
 ```
 
@@ -248,25 +285,31 @@ python3 /path/to/littlepowers/scripts/littlepowers_review_runner.py schedule \
 
 It performs at most one normal `claude -p --resume <session-uuid>` call at the deadline, stores no model output, and never retries or bypasses configured permissions. Without the exact session UUID, continue manually.
 
+The runner's `status` command reports `gate_outcome` independently. A zero
+exit can leave the review open. Use [manual recovery](references/review-lease.md)
+when the exact background session or tool restrictions cannot be restored.
+
 ## Install in Qoder
 
 Qoder CLI and the Qoder IDE share the same plugin layout.
 
-For Qoder desktop, download `littlepowers-qoder-v1.7.0.zip` from the
-[GitHub release](https://github.com/clsaa/littlepowers/releases/tag/v1.7.0) and
-import the ZIP through **Extensions → Add plugin → Import plugin**. Open a
+For Qoder desktop, import [`littlepowers-qoder-v1.8.0.zip`](https://github.com/clsaa/littlepowers/releases/download/v1.8.0/littlepowers-qoder-v1.8.0.zip)
+through **Extensions → Add plugin → Import plugin**. Open a
 local workspace in a new task to use workspace recovery.
 
 For an exact release, install a tag-pinned checkout:
 
 ```bash
-git clone --depth 1 --branch v1.7.0 \
+git clone --depth 1 --branch v1.8.0 \
   https://github.com/clsaa/littlepowers.git \
-  /absolute/path/littlepowers-v1.7.0
-qodercli plugins install /absolute/path/littlepowers-v1.7.0
+  /absolute/path/littlepowers-v1.8.0
+qoder plugins install /absolute/path/littlepowers-v1.8.0
 ```
 
-For a local checkout, run `qodercli plugins install /path/to/littlepowers` instead. Restart the session or run `/skills reload`, then review the plugin hooks before trusting them. In the Qoder IDE, install through the Marketplace panel or import the local plugin folder.
+For a local checkout, run `qoder plugins install /path/to/littlepowers`.
+The npm package also exposes `qodercli`. Restart or run `/plugins reload`
+and inspect the hooks before trusting them. In Qoder IDE use the Marketplace
+panel or import the local plugin folder. Check delivery separately in each client.
 
 Invoke the router:
 
@@ -284,15 +327,26 @@ For repository-wide defaults, copy [the optional AGENTS.md snippet](assets/agent
 
 ## Install in OpenCode
 
-Add the plugin to the `plugin` array in `opencode.json` (global or project-level):
+For the extracted local package, add this [plugin entry](https://opencode.ai/docs/plugins/)
+to the existing `plugin` array in `opencode.json`. Replace the example path.
 
 ```json
 {
-  "plugin": ["littlepowers@git+https://github.com/clsaa/littlepowers.git#v1.7.0"]
+  "plugin": ["file:///absolute/path/littlepowers-v1.8.0/littlepowers/.opencode/plugins/littlepowers.js"]
 }
 ```
 
-Restart OpenCode. The plugin registers the skills directory with OpenCode's native skill tool and injects the same read-only ledger snapshot produced for the other hosts. Verify the install by asking the model to list its skills — the eleven Littlepowers skills should appear. OpenCode prints the plugin name in its logs only when loading fails, so `opencode run --print-logs "hello" 2>&1 | grep -i littlepowers` serves as a failure check: output means a load error, silence means healthy.
+For a published Git tag, use this entry instead.
+
+```json
+{
+  "plugin": ["littlepowers@git+https://github.com/clsaa/littlepowers.git#v1.8.0"]
+}
+```
+
+Restart OpenCode and run `opencode debug skill` when available. Confirm the
+11 Littlepowers skills and their paths under the intended installation.
+Skill discovery and read-only recovery are separate checks.
 
 Invoke the router by naming the skill:
 
@@ -377,7 +431,13 @@ The router receives the latest user request and treats it as authoritative. It d
 
 ## Update and roll back
 
-Do not replace Littlepowers while a tracked task or session is running on any host. A cachebuster install may remove the plugin path captured when that task or session started. Let the active workflow checkpoint and finish or pause, install the update, then start a new task or session. If a Codex cache path was already replaced, Littlepowers resolves the single enabled installation through the host's JSON plugin listing and rereads the current skills before continuing; it stops when resolution is ambiguous.
+Checkpoint and finish or pause before changing the installation. If the loaded
+path disappears or versions disagree, stop using that task. Registry entries,
+marketplace sources and installed caches can differ. Start a new session,
+confirm one loaded root and reread its skills before writing. v1.7.0 and
+v1.8.0 share schema 4 and protocol 1.3. To roll back, reinstall the known
+v1.7.0 package in a new session and recheck `context`. It lacks fork and
+`/new` recovery, so inspect the ledger manually at those boundaries.
 
 Schema 4 migration is deterministic and creates one exact
 `.littlepowers/archive/<timestamp>-<workflow>-r<revision>-pre-schema4-v<schema>.json`
@@ -387,42 +447,42 @@ Review Gate and pause or finish the task, restore that exact pre-schema4 schema-
 archive as `state.json`, then install the older runtime. Never edit or downgrade
 the live ledger in place, and never hot-replace the plugin inside an active task.
 
-After the ledger precondition above is satisfied, install or roll back each host
-from an exact tag and start a new task/session. For Codex:
+The examples below upgrade an existing installation to `v1.8.0`. To roll back,
+replace the tag and checkout paths with `v1.7.0`. Start a new session afterwards.
+
+For Codex, replace the pinned marketplace reference.
 
 ```bash
 codex plugin remove littlepowers@littlepowers
 codex plugin marketplace remove littlepowers
-codex plugin marketplace add clsaa/littlepowers --ref v1.7.0
+codex plugin marketplace add clsaa/littlepowers --ref v1.8.0
 codex plugin add littlepowers@littlepowers
 ```
-
-Use the desired earlier tag in the same commands to roll back.
 
 For Claude Code, use a separate checkout of the desired tag as the marketplace:
 
 ```bash
-git clone --depth 1 --branch v1.7.0 \
+git clone --depth 1 --branch v1.8.0 \
   https://github.com/clsaa/littlepowers.git \
-  /absolute/path/littlepowers-v1.7.0
+  /absolute/path/littlepowers-v1.8.0
 claude plugin uninstall littlepowers@littlepowers
 claude plugin marketplace remove littlepowers
-claude plugin marketplace add /absolute/path/littlepowers-v1.7.0
+claude plugin marketplace add /absolute/path/littlepowers-v1.8.0
 claude plugin install littlepowers@littlepowers
 ```
 
 For Qoder CLI, install the same tagged checkout directly:
 
 ```bash
-git clone --depth 1 --branch v1.7.0 \
+git clone --depth 1 --branch v1.8.0 \
   https://github.com/clsaa/littlepowers.git \
-  /absolute/path/littlepowers-v1.7.0
-qodercli plugins uninstall littlepowers
-qodercli plugins install /absolute/path/littlepowers-v1.7.0
+  /absolute/path/littlepowers-v1.8.0
+qoder plugins uninstall littlepowers
+qoder plugins install /absolute/path/littlepowers-v1.8.0
 ```
 
-For OpenCode, change the `#v1.7.0` suffix in the git plugin URL to the exact
-desired tag, force-refresh its package cache if necessary, and restart OpenCode.
+For OpenCode, set the Git plugin URL suffix to `#v1.8.0`, refresh its package
+cache if necessary, and restart OpenCode.
 After any host change, open a new task/session, confirm all eleven skills, and
 run the management skill's `doctor`; do not treat plugin reload as ledger
 migration.
@@ -448,8 +508,8 @@ Littlepowers does not select a model or effort level on the ordinary path. Its p
 
 Outcome Lock and Review Lease add local JSON validation and SHA-256 work only at bind, park/resolve, transition, resume/readiness, verification, and completion boundaries. Ordinary routing starts no independent model call, agent, capability probe, background scan, automatic test run, scheduler, or effort override, and does not read the detailed delegation reference. Planning gates do add a small number of tool/continuation turns and therefore some wall-clock overhead. Only an explicitly windowed policy may arm one host callback; it resumes the configured host once without selecting a reviewer or model. The post-gate Host Capability Snapshot validator accepts explicit facts and performs no discovery or network access. Runtime work is proportional to explicitly bound files and declared rows, not repository size, so it has no model-parameter conflict with current Codex, Claude Code, or Qoder models. An authorized delegated run intentionally adds worker token, latency, and integration cost and is recommended only when its expected benefit is higher.
 
-- Codex keeps model and effort inheritance by default. GPT-6 Astra's stronger long-task coherence does not justify duplicating Littlepowers instructions; its documented instruction sensitivity and broad-testing tendency reinforce progressive disclosure and impact-scaled verification.
-- Claude Code distinguishes fresh subagents, full-context forks, and experimental session-scoped Agent Teams. Current aliases include Fable 5.1, Fable 5, Opus 5, Sonnet 5, and Opus 4.8 subject to provider and organization availability.
+- Codex inherits current settings. The live evaluation runner also leaves model, effort and multi-agent features unset unless requested.
+- Claude Code tool exposure can change with the model, foreground or background execution, provider and policy. Read the current task list again after switching.
 - Qoder resolves current models through `/model` or `--list-models`; Littlepowers uses Auto/inheritance or justified host-relative tiers instead of hard-coding its rolling provider catalog.
 - Historical GPT-5.6 Sol and Ultra evidence remains recorded, but this iteration does not claim authenticated latest-host delegated implementation certification.
 
@@ -462,10 +522,12 @@ without an effective tool/depth boundary, delegation stays single-agent.
 
 ## Troubleshooting
 
-For Codex, Qoder desktop, and Qoder CLI, `doctor --host-observations` can report
+For Codex, Claude Code, Qoder and OpenCode, `doctor --host-observations` can report
 registration, skill discovery, and actual Hook delivery from the current
 session. See the [management skill](skills/managing-littlepowers/SKILL.md) for
 the bounded input format and the recovery path when the host task list is unavailable.
+Use `doctor --check-launcher` to probe the bundled Hook launcher on the current
+PATH. A failed probe or runtime identity conflict is distinct from ledger health.
 
 Run the management skill's `doctor` flow first. Common causes:
 
@@ -476,7 +538,7 @@ Run the management skill's `doctor` flow first. Common causes:
 - Another coordinator advanced the revision; reload instead of retrying a stale write.
 - A Review Gate is still `waiting` or became `blocked` because its artifact, Contract, Plan Map, scope, baseline, or latest conversation changed; inspect `review-status` rather than bypassing it.
 - A timed callback was not armed because this Codex surface lacks same-task one-shot scheduling, the Claude session UUID was unavailable, or Qoder/OpenCode requires manual resume. The durable gate remains recoverable.
-- A plugin cache was replaced during an active task; resolve the one enabled installation, reread the current skills, and use a new task boundary for future updates.
+- A plugin cache changed during an active task. Resume in a fresh session after confirming the loaded root.
 - Claude Code still uses an older cached plugin; update and reload it.
 - In Codex, check `tools.update_plan.enabled = true` and actual tool exposure in a new session, then confirm a native mirror call succeeded. Writing Markdown alone does not render a checklist. CLI native events and desktop visual verification are separate evidence.
 - In Qoder, confirm Hook trust/policy and that the plugin command resolves the documented `QODER_PLUGIN_ROOT`; in OpenCode, confirm the plugin entry in `opencode.json` points at a refreshed install.
@@ -489,7 +551,7 @@ The [capability matrix](docs/capability-matrix.md) distinguishes expected limita
 python3 -m unittest discover -s tests -v
 python3 -m compileall -q scripts hooks tests
 claude plugin validate --strict .
-qodercli plugins validate .
+qoder plugins validate .
 ```
 
 Release checks also run the bundled Codex skill and plugin validators. GitHub Actions exercises the state and hook suite on Linux, macOS, and Windows and runs pinned Claude Code validation on Linux.
@@ -527,9 +589,10 @@ claude plugin uninstall littlepowers@littlepowers
 claude plugin marketplace remove littlepowers
 ```
 
-Qoder CLI: disable the plugin through `enabledPlugins` in `settings.json`, or remove it and the marketplace with `qodercli plugins marketplace remove littlepowers`.
+For Qoder CLI, run `qoder plugins uninstall littlepowers` to remove only this plugin.
 
-OpenCode: remove the `littlepowers@git+...` entry from the `plugin` array in `opencode.json` and restart.
+For OpenCode remove the local or Git entry for Littlepowers from the
+`plugin` array in `opencode.json` and restart.
 
 Also remove any snippet you copied into `AGENTS.md` or `CLAUDE.md`. Uninstalling does not delete `.littlepowers`; keep it for recovery, or remove the exact workspace directory only after its record is no longer needed.
 

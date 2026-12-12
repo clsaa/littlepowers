@@ -58,6 +58,12 @@ def project(data):
     host = text(data.get("host"), "host")
     session = text(data.get("session"), "session")
     scope = {"workflow": workflow, "host": host, "session": session}
+    for field in ("model", "list_id"):
+        if field in data:
+            scope[field] = text(data[field], field)
+    source = data.get("observation_source")
+    if source not in (None, "list-read", "tool-response"):
+        raise ValueError("unknown checklist observation source")
     tools = data.get("tools")
     if not isinstance(tools, list) or len(tools) > 100 or not all(isinstance(t, str) for t in tools):
         raise ValueError("tools must be an explicit list of callable tool names")
@@ -95,18 +101,43 @@ def project(data):
     observed = rows(data["observed"], "observed")
     receipt = data.get("receipt")
     previous = []
+    changed_list = False
     if receipt is not None:
-        if not isinstance(receipt, dict) or receipt.get("scope") != scope or receipt.get("backend") != backend:
-            raise ValueError("receipt belongs to another session, workflow or backend")
+        prior = receipt.get("scope") if isinstance(receipt, dict) else None
+        if (not isinstance(prior, dict) or prior.keys() - {"workflow", "host", "session", "model", "list_id"}
+                or any(prior.get(key) != scope[key] for key in ("workflow", "host", "session"))):
+            raise ValueError("receipt belongs to another session, workflow or host")
+        for field in ("model", "list_id"):
+            if field in prior:
+                text(prior[field], field)
+        old_backend = receipt.get("backend")
+        if old_backend not in ("tasks", "TodoWrite", "todowrite", "update_plan"):
+            raise ValueError("invalid receipt backend")
+        if old_backend != backend and source is None:
+            raise ValueError("receipt belongs to another backend")
+        changed_list = old_backend != backend or prior.get("list_id") != scope.get("list_id")
+        if (changed_list or prior.get("model") != scope.get("model")) and source != "list-read":
+            result["reason"] = "model, tool or list changed; read the current checklist before reconciling"
+            return result
         previous = rows(receipt.get("rows"), "receipt")
     prefix = f"lp:{workflow}:"
     owned = [r for r in observed if r["key"] and r["key"].startswith(prefix)]
     if any(not r["key"] or not r["key"].startswith(prefix) for r in previous):
         raise ValueError("receipt contains unowned tasks")
-    old = {r["key"]: r for r in previous}
+    # Never transfer IDs between lists. A fresh read may adopt only a full
+    # exact match. An empty or partial replacement cannot trigger recreation.
+    old = {} if changed_list else {r["key"]: r for r in previous}
     current = {r["key"]: r for r in owned}
     wanted = {r["key"]: r for r in desired}
     conflicts = []
+    if changed_list and current.keys() != wanted.keys():
+        conflicts.append("changed checklist does not contain the complete desired task set")
+    if backend != "tasks":
+        # A bulk write also replaces manual ordering. Only reorder a list
+        # whose current order still matches its last confirmed receipt.
+        planned_order = [key for key in wanted if key in current]
+        if list(current) != planned_order and list(current) != list(old):
+            conflicts.append("bulk checklist order differs from the receipt and plan")
     for key, row in old.items():
         now = current.get(key)
         if now is None or now != row:

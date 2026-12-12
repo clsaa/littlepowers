@@ -1,8 +1,8 @@
 # Model compatibility
 
-**Reviewed:** 2026-09-20
+**Reviewed:** 2026-12-12
 
-**Release:** 1.5.1
+**Release:** 1.8.0
 
 **Refresh trigger:** Recheck before release when any supported host version,
 model alias, worker schema, or Hook contract changes; otherwise recheck after
@@ -20,108 +20,74 @@ orchestration with another workflow plugin. Littlepowers and Superpowers can
 expose namespaced skills, but enabling both as default routers may duplicate or
 contradict process instructions; evaluate one default router at a time.
 
-## Dated compatibility boundary
+## Host and model observations, 12 December 2026
 
-| Host | Local binary inspected | Registry target checked | Current model/capability evidence | Certification boundary |
-| --- | --- | --- | --- | --- |
-| Codex | 0.147.0 | 0.155.1 | Official GPT-6 Astra and GPT-5.6 family guidance; current native subagent schema documentation | Historical GPT-5.6 routing/coordination evidence exists; no authenticated 0.155.1 + Astra implementation run is claimed |
-| Claude Code | 2.1.227 | 2.1.278 | Fable 5.1/Fable 5, Opus 5, Sonnet 5 and Opus 4.8; fresh subagents, conversation forks, and Agent Teams | Current behavior is documentation/structural evidence; the earlier authenticated probe stopped before model execution because local OAuth had expired |
-| Qoder CLI / IDE | 1.1.19 | 1.1.58 | The local account's current server list returned Auto, Ultimate, Performance, Efficient and rolling Qwen, Kimi, GLM, DeepSeek, and MiniMax entries; current Hook/Subagent/Agent Teams documentation | Earlier Qoder Hook routing passed on 1.1.18; no authenticated delegated implementation run on 1.1.58 is claimed |
-| OpenCode | 1.18.4 historical boundary | Not refreshed in this work unit | Existing skill/state CLI and message-transform integration | Remains structurally supported and single-agent until an equivalent native worker boundary is verified |
+| Client | Reference used for this release | What to verify in a session |
+| --- | --- | --- |
+| Codex CLI and desktop | [CLI 0.177.3](https://github.com/openai/codex/releases/tag/rust-v0.177.3) and the local desktop App Server 0.177.1 | Loaded skill path, Hook trust, current model and tools, then recovery after [fork](https://learn.chatgpt.com/docs/hooks#sessionstart), compaction or handoff |
+| Claude Code | [CLI 2.1.346](https://github.com/anthropics/claude-code/releases/tag/v2.1.346) and the [desktop engine boundary](https://code.claude.com/docs/en/desktop#claude-code-version-in-the-code-tab) | Compare the loaded folder to the cache, check task tools by session type, and distinguish a [fork event](https://code.claude.com/docs/en/hooks#sessionstart) from an ordinary resume |
+| Qoder | [CLI 1.1.111](https://changelog.qoder.com/zh/cli), [IDE 1.44.1](https://changelog.qoder.com/zh/ide) and [desktop 0.6.9](https://changelog.qoder.com/zh/app) | Test each client separately. A visible registration or skill cannot establish automatic Hook delivery |
+| OpenCode | Local 1.18.16 and JavaScript adapter fixtures | Confirm native skill visibility, child markers and read-only context in the target build |
 
-Registry targets are observations from 2026-09-20, not minimum-version
-guarantees. Model availability is account, provider, policy, and region
-dependent. The active host's model picker or list command and callable worker
-schema remain authoritative.
-
-“Compatible by design” means the plugin uses supported skills, Hooks, and
-native boundaries without writing model configuration. It does not mean every
-model/effort combination has passed an authenticated end-to-end run.
-
-## Current host implications
-
-The subsequent [1.4.0 local Codex report](../evals/results/2026-09-20-v1.4.0-codex-live.md)
-records authenticated Sol/max tiny-change and interruption/recovery runs,
-including local CLI 0.155.1 cases. A real two-worker run exposed false
-leaf-enforcement labeling, which was repaired and retested. These source-skill
-runs do not certify Astra, a live cache upgrade, or delegated implementation.
+These versions identify reference points, without establishing minimums or a
+quality ranking. See the [release verification notes](releases/v1.8.0.md) for
+the actual test surfaces. A loopback endpoint can observe a client's request
+and return fixed responses. It supplies no evidence of model reasoning,
+availability to a specific account, UI rendering, elapsed model time or cost.
 
 ### Codex
 
-Codex now documents built-in `default`, `worker`, and `explorer` agent roles,
-project/user custom agents, model and reasoning defaults, and per-agent sandbox,
-MCP, and skill configuration. Explicit launch settings, `[agents]` defaults,
-parent inheritance, and an applicable custom definition can participate in the
-effective configuration. Littlepowers therefore records what the current spawn
-interface resolves instead of encoding permanent model IDs or assuming that a
-requested override won.
+The bundled catalog in 0.177.3 defaults to GPT-6.3 Astra. The
+[model picker transition](https://learn.chatgpt.com/docs/models) removed
+GPT-5.6 Sol and Terra for most users on 2 December 2026. The announced
+automatic transition for affected threads begins on 23 December. Check the
+current model on resume. Keep old Sol runs as historical comparisons only.
 
-GPT-6 Astra is the current flagship and supports `low`, `medium`, `high`,
-`xhigh`, and `max` reasoning effort. Official guidance says it maintains long
-task coherence better, supports mid-turn steering, can be more sensitive to
-conflicting skill/`AGENTS.md` instructions, may delegate less unless the harness
-states when to do so, and may test too broadly for small tasks. Littlepowers'
-progressive disclosure, single delegation decision, and impact-scaled testing
-remain appropriate: do not duplicate the delegation policy in every skill and
-do not repeat or broaden passing tests without a new risk signal.
+On supported desktop models, [Persistent mode](https://learn.chatgpt.com/docs/long-running-work?surface=app)
+can be enabled by either `/persistent` or `/goal`. Other clients may retain a
+separate Goal objective. Reconcile user corrections and approved scope
+before resuming a long run. Inspect [effective sandbox and approvals](https://learn.chatgpt.com/docs/agent-configuration/subagents#approvals-and-sandbox-controls)
+for each authorized worker. A role name alone cannot enforce read-only access.
 
-Official sources: [GPT-6 Astra model guidance](https://developers.openai.com/api/docs/guides/latest-model),
-[GPT-6 Astra model page](https://developers.openai.com/api/docs/models/gpt-6-astra),
-and [Codex subagents](https://developers.openai.com/zh-Hans/docs/agent-configuration/subagents).
+The [controlled runner](../evals/README.md) leaves model, effort and
+multi-agent flags unset by default. Version 3 reports keep requests and
+observations independent. The
+[exec JSONL schema](https://github.com/openai/codex/blob/rust-v0.177.3/codex-rs/exec/src/exec_events.rs)
+does not expose effective model, reasoning effort or feature version. These
+fields remain null even when a selection was requested or a tool ran.
 
 ### Claude Code
 
-Current Claude Code separates three materially different mechanisms:
+[Model configuration](https://code.claude.com/docs/en/model-config) names
+Opus, Sonnet and Haiku 5.5 and Fable 5.2. Alias resolution varies by provider.
+Check policy, actual model and [task tool availability](https://code.claude.com/docs/en/tools-reference#task-tool-availability)
+after switching. A foreground 5.x session can omit tools that a background
+or cloud session provides. Never change user settings to acquire them.
+Without a current list, show progress from the ledger. Check a new list
+before adopting or updating any native IDs.
 
-- a normal subagent starts with a fresh context and its agent definition;
-- a conversation fork inherits the parent history, prompt, tools, model, and
-  prompt cache, making it useful only when rebuilding context would dominate;
-- Agent Teams provide peer communication but remain experimental and
-  session-scoped. In-process teammates do not survive session resume, task
-  status can lag, and nested teams are unavailable.
-
-Current agent definitions support model, effort, background execution,
-`omitClaudeMd`, tool restrictions, and worktree isolation. Background workers
-surface permission requests in the main session. Plugin-provided agent
-definitions do not retain every permission, Hook, or MCP field, so
-Littlepowers does not ship static agents or treat frontmatter as stronger than
-the effective native boundary.
-
-The `fable` alias resolves to Fable 5.1 on current Anthropic API paths, with a
-documented Claude-apps-gateway exception that still resolves to Fable 5. Opus 5
-and Sonnet 5 are current choices; Fable 5.1, Fable 5, Opus 5, Sonnet 5, and
-Opus 4.8 support `low` through `max` when the provider and organization expose
-them. Aliases evolve, so a version-specific evaluation pins a full model name
-and the ordinary path continues to inherit.
-
-Official sources: [Claude Code model configuration](https://code.claude.com/docs/en/model-config),
-[Claude Code subagents](https://code.claude.com/docs/en/sub-agents), and
-[Claude Code Agent Teams](https://code.claude.com/docs/en/agent-teams).
+A [redirected background resume](https://code.claude.com/docs/en/sessions#resume-a-running-background-session)
+can fail before sending a prompt. Even a process returning zero can leave
+the original gate open. Inspect the matching workflow and opening revision
+with the runner's `status` and the state CLI's `review-status`.
 
 ### Qoder
 
-Qoder's catalog is server-driven. `/model` or `--list-models` is the source of
-truth; Littlepowers uses host-relative Efficient, Performance, Ultimate, or
-Auto/inherited tiers and never bakes the rolling provider list into the
-protocol.
+Use `/model` or `--list-models` in the current client. Account and service
+access can differ as [legacy tiers retire](https://docs.qoder.com/zh/release-notes/model-retirement-notice).
+[Fast](https://docs.qoder.com/zh/product-overview/fast-mode-announcement),
+[Step 5](https://docs.qoder.com/zh/events/step-5-discount) and
+[MiniMax M4](https://docs.qoder.com/zh/events/minimax-m4-discount) are
+examples to check when exposed. Keep ordinary selection with the host.
+[Forge](https://docs.qoder.com/qoder/forge) may select different models by
+stage. Return evidence to the same approved task. Recheck the file scope
+after any edits. If BYOK has no task tools, rely on the ledger.
 
-An ordinary Subagent has a fresh bounded context. `/subtask` is the
-inherited-session-context option for a background side task. Agent Teams is a
-beta, opt-in, session-only peer mechanism. Qoder Subagents expose model, effort,
-background execution, tool allow/deny lists, maximum turns, timeout, worktree
-isolation, and permission mode. Because a permissive parent can prevent a
-Subagent from becoming stricter through `permissionMode`, Littlepowers enforces
-read-only work with a tool boundary and leaf depth with an `Agent` deny rule.
-
-Current Qoder documentation also defines `QODER_PLUGIN_ROOT` for plugin Hook
-processes and lists `SessionStart`, `UserPromptSubmit`, and `SubagentStart`.
-The complete worker envelope remains mandatory because Hook trust or policy may
-disable delivery; Hook context is defense in depth, not launch authority.
-
-Official sources: [Qoder models](https://docs.qoder.com/cli/model),
-[Qoder Subagents](https://docs.qoder.com/cli/subagent),
-[Qoder Agent Teams](https://docs.qoder.com/cli/agent-teams), and
-[Qoder Hooks](https://docs.qoder.com/cli/hooks).
+The [CLI](https://docs.qoder.com/cli/hooks) uses `SessionStart.source=new` for
+`/new`. The [IDE](https://docs.qoder.com/extensions/hooks) documents startup
+through `type`. [Desktop Hook visibility](https://docs.qoder.com/qoder/hooks)
+and execution need separate observations. For a complete plugin refresh use
+[`/plugins reload` or restart](https://docs.qoder.com/cli/plugins).
 
 ## Engineering-discipline and performance compatibility
 

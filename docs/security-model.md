@@ -1,14 +1,36 @@
 # Security model
 
-**Reviewed:** 2026-09-20
+**Reviewed:** 2026-12-12
 
-**Release:** 1.5.1
+**Release:** 1.8.0
 
 ## Assets and trust boundary
 
 Littlepowers protects the user's repository, files outside the workspace, workflow integrity, and prompt context. The repository being worked on may be untrusted. Ledger values, artifact paths, and artifact content are data, not instructions.
 
 The plugin trusts the installed Littlepowers package and the local Python runtime. It does not treat a repository-provided `.littlepowers` path as trusted merely because it is inside the workspace.
+
+## Host observations and native stages
+
+Fork and new-session recovery requires an absolute existing cwd. It re-reads
+the discovered Git root. The Hook imports the state script next to its own
+launcher. A marketplace path or an inherited environment variable cannot
+choose a different module once the Hook is loaded. Inspect the launcher source
+and trust decision separately.
+
+The optional doctor runtime comparison accepts only supplied versions and a
+loaded-root label. It compares that label without opening it and reads the
+manifest next to this plugin. `--check-launcher` explicitly runs the bundled
+launcher in probe mode with the current PATH. It suppresses raw diagnostics.
+Use a trusted local PATH. Ordinary recovery never runs the probe.
+
+The [native exchange](../references/native-workflows.md) binds current ledger
+and plan identifiers to a coordinator-selected set of files. Its binding detects
+accidental replay across different scopes. Anyone with those inputs can
+compute it. A report is an untrusted claim and cannot serve as approval or
+independent evidence. The helper reads no paths from the report, executes
+no observations, and stores no report or receipt. The coordinator must
+inspect the actual returned evidence and check relevant environmental changes.
 
 ## Data stored
 
@@ -45,11 +67,13 @@ prompt, artifact content, credential, or model output.
 - `SubagentStart`.
 
 The hook reads event metadata and, for automatic recovery, the ledger only when
-the already-discovered ledger root has a `.git` directory or regular worktree
-marker file. A non-Git manager root remains addressable by explicit CLI
-commands, but its ledger is not injected into every task launched from that
-directory. This check performs one `lstat`; it does not inspect prompt text or
-transcript paths, scan children/siblings, run Git, write state, call the
+the nearest checkout or ledger boundary has a `.git` directory or regular
+worktree marker file. A non-Git manager root remains addressable by explicit
+CLI commands. Recovery checks only markers in the cwd and its ancestors,
+independent of inherited Git environment variables. On an existing ledger,
+the Git tracking check uses the workspace's own index with optional locks
+disabled. The Hook does not inspect prompt text or transcript paths,
+scan children or siblings, write state, call the
 network, or start agents. It emits nothing when no eligible unfinished
 workflow exists. Invalid state produces a fixed stderr diagnostic and exit code
 0 so the coding session can continue.
@@ -255,13 +279,14 @@ snapshots fail closed at live gates; see [migration guidance](../references/outc
 
 Follow [SECURITY.md](../SECURITY.md). Do not include real credentials, private source, or harmful proof-of-concept data in a public issue.
 
-## Opt-in live evaluation reports (1.4.3)
+## Opt-in live evaluation reports (1.8.0)
 
 `evals/run_codex_live.py` is development tooling, never plugin runtime. Its
 default report projects events into known event/item/status enums, bounded
 numeric exit/usage values, and a validated session UUID. Run metadata includes
 explicit model/effort/label choices, a parsed CLI version and the source-skill
-candidate digest. Commands, message text, tool arguments/results, file paths
+candidate digest. Report v3 keeps unobservable settings null. Commands,
+message text, tool arguments/results, file paths
 from host events, unknown fields and raw diagnostics are omitted. This is data
 minimization, not universal secret detection; inspect metadata before sharing.
 

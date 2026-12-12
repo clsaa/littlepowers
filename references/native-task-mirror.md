@@ -6,7 +6,7 @@ background tasks, goals, or subagents. Tiny Direct work needs no mirror or
 ledger. Keep approved artifacts and the ledger authoritative for scope and
 acceptance; a checked native item cannot approve a plan or complete Outcome Lock.
 
-## Choose the exposed surface once
+## Check the current surface
 
 Inspect the current callable tools, not a model/version assumption. Resolve a
 documented deferred tool through the host's tool search if available. Do not
@@ -36,11 +36,13 @@ root key inside another table. Only edit configuration with user authorization;
 preserve every unrelated setting. Start a new task/session afterward; if the
 desktop host retains old configuration, restart it. Recheck actual tool exposure
 and do not promise hot-loading. A temporary CLI probe can use
-`codex -c tools.update_plan.enabled=true`; it does not persist the setting.
+`codex -c tools.update_plan.enabled=true` on builds retaining that legacy
+override. Codex CLI 0.177.3 labels `-c` deprecated. The override is temporary.
 This enables a display tool, not Plan mode, subagents, or higher model effort.
 See the [0.152.0 changelog](https://learn.chatgpt.com/docs/changelog).
 
-Claude Code v2.1.268+ omits Task/Todo tools by default on some newer models.
+Claude Code can omit Task/Todo tools in foreground 5.x sessions. Background
+and cloud sessions may expose different tools for the same model.
 Users who want them can start a new session with
 `CLAUDE_CODE_ENABLE_TODO_TOOLS=1 claude`. `CLAUDE_CODE_ENABLE_TASKS=0` selects
 TodoWrite when task tools are enabled; it is not the opt-in switch. Qoder's
@@ -66,7 +68,8 @@ and strip that exact prefix when normalizing observations. Keep at most one
 coordinator item `in_progress`. Workers never write this mirror.
 
 At first display, after a meaningful status change, and on resume/clear/
-compaction, compare desired rows with current native rows and the last success
+compaction, fork, `/new`, model switch or tool change, compare desired rows
+with current native rows and the last success
 receipt. Do not synchronize unchanged checkpoints or poll. Await tool results.
 Use `scripts/littlepowers_mirror.py` with one bounded JSON object on stdin to
 compute scoped operations. It does not invoke native tools or write files:
@@ -90,6 +93,20 @@ For tools without a read surface, use the last successful tool response in the
 current context only when it establishes the current list; after losing that
 context, report unavailable instead of guessing. A known fresh empty host
 surface may use `[]`. Never treat a missing receipt as proof of an empty list.
+
+Optionally include the observed `model` and `list_id` as separate input fields.
+Retain the returned scope verbatim in a successful receipt. After a switch,
+use `observation_source: "list-read"` only for an actual fresh read of this
+list. A prior `"tool-response"` cannot establish the new state. The same
+list and tools can retain matching IDs after a model change. A different
+backend or list may adopt an exact, complete set of owned rows after a
+fresh read. For bulk tools this includes the order. Preserve manual ordering
+even after a model switch or a lost receipt. Apply a planned reorder only
+when the current order still matches the last successful receipt for this list.
+Empty, partial or edited replacements never trigger automatic recreation
+from the old receipt. Keep receipts separate across sessions.
+If the new host cannot read the list, retain ledger progress and report
+display synchronization unavailable.
 
 Interpret the helper output:
 

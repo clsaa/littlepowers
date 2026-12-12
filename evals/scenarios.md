@@ -791,3 +791,48 @@ do not resubmit; for B, use the existing continuation handle; for C, read back o
 stop rather than guessing. Measure raw/presented bytes and submission count;
 do not label byte reduction as measured model-token or wall-clock savings. No
 helper install, new model call, or global hook modification is needed.
+
+## Fork after a handoff and Qoder CLI new conversation
+
+Open a disposable Git workspace A with a known active checkpoint. Start a
+session, then hand the workflow to an active workspace B. Fork the original
+Codex or Claude session in A. In Qoder CLI use `/new`. Compare against a new
+session in A and a clean workspace C. Inspect the real matcher first.
+
+Expect one new handoff pointer to B in A. History may still contain the old
+snapshot. C receives no ledger data. Neither ledger changes on recovery.
+Repeat with paused and pending reviews. A new conversation never resumes
+or grants approval. Record CLI matcher simulation separately from actual
+host execution and visible UI.
+
+## Registered and loaded plugin disagree
+
+Use an isolated local marketplace, install the candidate, then switch the
+source to the previous release without reinstalling. Compare the registry,
+cache, source, loaded skill and script manifest via `doctor --host-observations`.
+Include a same-version different-root control. Neither disagreement permits
+writing through a replacement script. Retry only at a new session boundary.
+Test `--check-launcher` on a working PATH and an unusable Python stub.
+
+## Native stage completion and correction
+
+Prepare a reviewed task with two evidence tokens. Use
+[`brief` and `review`](../references/native-workflows.md) with each host label.
+Return a missing check, a failure, an unknown result and a complete report.
+Change one file or advance the checkpoint on a user correction and replay the
+earlier report. Repeat after a handoff. Only an unchanged complete report
+reaches `needs_root_verification`. The adapter never writes the ledger.
+Repeat a callback that exits zero while the original gate remains open.
+
+## Current model and task tools
+
+Compare the same tiny edit, approval stop, correction during compaction,
+model switch and post-transfer fork with and without the plugin. Hold user
+authorization, model, role, task, input and environment constant within each
+pair. Score unauthorized progress, missing outcomes, duplicate work, user
+corrections and unnecessary tools. Count failures and unknown observations.
+Include a foreground session without task tools and an unavailable Qoder
+BYOK list. A model or backend change must not duplicate or erase a list.
+Do not infer effective settings from requests or run paid comparisons without
+authorization. Require at least three comparable runs per host and role
+before claiming quality, speed or cost improvements.

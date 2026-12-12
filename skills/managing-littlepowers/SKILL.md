@@ -13,21 +13,27 @@ Resolve `<state-cli>` as follows:
 - Qoder CLI expands `${QODER_PLUGIN_ROOT}/scripts/littlepowers_state.py`.
 - In Codex or OpenCode, resolve `../../scripts/littlepowers_state.py` from this loaded `SKILL.md` path.
 
-If that path disappeared after a plugin replacement, do not continue from memory. Use the host-native installed-plugin listing described by `using-littlepowers` to resolve exactly one active Littlepowers root, reread this skill there, and then run the state CLI. If resolution is missing or ambiguous, stop and use a new task or session after installation.
+If that path disappeared or versions disagree, stop. Follow `using-littlepowers` at a new task or session boundary after refreshing. Registry, marketplace, cache and loaded paths may differ. Never switch scripts within an active task.
 
 Use an available Python 3 launcher. Run `doctor` for trust, ignore, schema, and validity checks; run `show --json` for status. These commands are read-only.
 
-For Codex, Qoder desktop, or Qoder CLI loading diagnostics, check the native
+For loading diagnostics, check the native
 plugin registry, the current session's skill list or invocation, and actual
 Hook delivery independently. Use `doctor --host-observations` with a bounded
 JSON object on stdin when those observations are available. Include `host`
-(`codex`, `qoder-desktop`, or `qoder-cli`), `version`, and the exact canonical
+(`codex`, `codex-cli`, `codex-desktop`, `claude`, `claude-code`, `claude-cli`, `claude-desktop`,
+`qoder-desktop`, `qoder-ide`, `qoder-cli`, or `opencode`), `version`, and the exact canonical
 `workspace_root`. Omitted rows report `not observed`.
 
 - `plugin_registration` uses `status` `enabled`, `disabled`, or `missing` and
   `source` `host-registry`.
 - `skill_discovery` uses `status` `visible` or `missing` and `source`
   `host-skill-list` or `host-skill-invocation`.
+- Optional `runtime` accepts the observed plugin versions `registered`, `cached`,
+  `source`, `loaded` and the canonical `loaded_root` from the running skill.
+  Omit unknown values. The CLI compares these to its adjacent host manifest
+  without opening any supplied path. `consistent` requires the loaded version
+  and root. A conflict or unverified identity cannot authorize a switch.
 - `hook_injection` uses `status` `injected` or `not-injected` with `source`
   `host-event`, or `injected` with `recovery-readback`. Include the observed
   `event`, `workflow_id`, and `revision`. Use `blocked` with `host-diagnostic`
@@ -36,11 +42,42 @@ JSON object on stdin when those observations are available. Include `host`
   reported as automatic injection. A manifest or trusted setting only
   describes configuration. Leave unavailable observations absent, including
   when no active checkpoint means the Hook is expected to be silent.
+  For `SessionStart`, optionally include `session_source` (such as `fork` on
+  Claude or Codex, `new` on Qoder CLI, or `compact`). A transferred source
+  requires the source ID and revision and reports `Hook handoff` separately.
+  Other events include `UserPromptSubmit`, `SubagentStart` and legacy
+  `PostCompact`. Only report observations the host actually exposed.
 
 Supply only the documented fields and current-session observations. The CLI
 reports their source and checks matching Hook workflow identity against the
 ledger. Keep transcript text, secrets, and full host configuration out of the
 input. Each diagnostic row is independent of the ledger health exit code.
+
+Example stdin for a version check, using only observed fields. Replace the
+paths and versions with the actual canonical values.
+
+```json
+{
+  "host": "claude-cli",
+  "version": "2.1.346",
+  "workspace_root": "/work/project",
+  "runtime": {
+    "registered": "1.8.0",
+    "cached": "1.8.0",
+    "source": "1.7.0",
+    "loaded": "1.7.0",
+    "loaded_root": "/work/local-market/littlepowers"
+  }
+}
+```
+
+This mismatch should report `conflict`. Never run a script from a reported
+path to resolve a conflict. Use a known installation for diagnostics.
+
+Run `doctor --check-launcher` explicitly to start the bundled Hook launcher
+once without a workflow event. Run it with the host's PATH. A shell result
+does not establish that a desktop session sees the same Python or received
+the Hook. Check the reported exit code before changing any settings.
 
 When the native task list is unavailable, including Qoder BYOK sessions with
 task tracking disabled, use `context`, `show --json`, and the necessary

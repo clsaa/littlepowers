@@ -19,6 +19,11 @@ observable result; an implementation demo or passing unit suite is not enough.
 
 Inspect the changes since the last evidence was collected. A check becomes stale after any relevant code, configuration, dependency, generated artifact, or environment change. Rerun it when ordering is uncertain.
 
+For [native workflow checks](../../references/native-workflows.md),
+`needs_root_verification` means the returned claims match the requested
+checks. Inspect the underlying evidence and verify independently before
+entering the normal Verification Record. Host messages alone cannot pass it.
+
 ## Classify impact and rollback scope
 
 Choose the smallest level that covers the plausible rollback boundary:

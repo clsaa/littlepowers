@@ -736,6 +736,25 @@ def run_job(
     return 0
 
 
+def _gate_outcome(root: Path, workflow: str, gate_revision: int) -> str:
+    """Report durable facts for this exact gate, independently of the process."""
+    try:
+        state = state_module.load_state(root, missing_ok=True)
+    except (OSError, state_module.StateError):
+        return "state_unavailable"
+    if state is None:
+        return "state_unavailable"
+    if state["workflow_id"] != workflow:
+        return "workflow_changed"
+    gate = state["review"]["gate"]
+    resolution = state["review"]["last_resolution"]
+    if gate and gate["opened_revision"] == gate_revision:
+        return "open"
+    if resolution and resolution["opened_revision"] == gate_revision:
+        return resolution["kind"]
+    return "gate_changed" if gate else "unconfirmed"
+
+
 def job_status(*, root_text: str, workflow: str, gate_revision: int) -> dict[str, Any]:
     root = _canonical_root(root_text)
     workflow = _canonical_uuid(workflow, "workflow ID")
@@ -754,12 +773,22 @@ def job_status(*, root_text: str, workflow: str, gate_revision: int) -> dict[str
         if not available or not state_module._entry_exists(
             path.parent, path.name, directory_fd
         ):
-            return {
+            job = {
                 "workflow_id": workflow,
                 "gate_revision": gate_revision,
                 "status": "no_job",
             }
-        return _read_job(path, directory_fd)
+        else:
+            job = _read_job(path, directory_fd)
+    outcome = _gate_outcome(root, workflow, gate_revision)
+    return {
+        **job,
+        "gate_outcome": outcome,
+        "manual_recovery": (
+            outcome not in state_module.REVIEW_RESOLUTION_KINDS
+            and (outcome != "open" or job["status"] not in ("armed", "invoking"))
+        ),
+    }
 
 
 def build_parser() -> argparse.ArgumentParser:

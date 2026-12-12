@@ -3,6 +3,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -75,6 +77,103 @@ class RecoveryHookTests(unittest.TestCase):
             direct_lock=True,
         )
         return state_module.command_start(args, self.workspace)
+
+    def dispatch_session(self, source: str, **fields: object) -> str:
+        manifest = json.loads((ROOT / "hooks/hooks.json").read_text(encoding="utf-8"))
+        matches = [
+            hook for row in manifest["hooks"]["SessionStart"]
+            if re.fullmatch(row["matcher"], source) for hook in row["hooks"]
+        ]
+        self.assertEqual(len(matches), 1, source)
+        self.assertIn("run-hook.cmd", matches[0]["command"])
+        result = self.run_hook(
+            self.event("SessionStart", source=source, **fields),
+            root_variable="QODER_PLUGIN_ROOT" if source == "new" else "CLAUDE_PLUGIN_ROOT",
+            through_launcher=os.name != "nt",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        if not result.stdout:
+            return ""
+        output = json.loads(result.stdout)["hookSpecificOutput"]
+        self.assertEqual(output["hookEventName"], "SessionStart")
+        return output["additionalContext"]
+
+    def test_session_sources_read_only_current_root_and_revision(self) -> None:
+        initial = self.start_state()
+        sibling = self.workspace / "separate"
+        (sibling / ".git").mkdir(parents=True)
+        for source in ("startup", "resume", "compact", "clear", "new", "fork"):
+            with self.subTest(source=source):
+                text = self.dispatch_session(source)
+                self.assertIn(initial["workflow_id"], text)
+                self.assertIn('"completed_recent"', text)
+                if source in ("new", "fork"):
+                    self.assertIn(f'"session_source": "{source}"', text)
+                    self.assertIn('"inherited_authority": false', text)
+                    self.assertEqual(self.dispatch_session(source, cwd=str(sibling)), "")
+                    self.assertFalse((sibling / ".littlepowers").exists())
+        self.assertEqual(state_module.load_state(self.workspace), initial)
+        paused = state_module.command_pause(self.writer(initial), self.workspace)
+        for source in ("fork", "new"):
+            text = self.dispatch_session(source)
+            self.assertIn('"explicit_resume_required": true', text)
+            self.assertIn(f'"revision": {paused["revision"]}', text)
+        self.assertEqual(state_module.load_state(self.workspace), paused)
+
+    def test_fork_does_not_fall_back_to_an_ambiguous_cwd(self) -> None:
+        self.start_state()
+        for cwd in (None, "", ".", 1234):
+            self.assertEqual(self.dispatch_session("fork", cwd=cwd), "")
+
+    @unittest.skipUnless(shutil.which("git"), "requires local Git")
+    def test_real_parent_cannot_override_a_nearer_checkout_marker(self) -> None:
+        self.start_state()
+        separate = self.workspace / "nested project"
+        incomplete = self.workspace / "incomplete"
+        (incomplete / ".git").mkdir(parents=True)
+        for project in (self.workspace, separate):
+            subprocess.run(["git", "init", "-q", str(project)], check=True, timeout=8)
+        overrides = {"GIT_DIR": str(self.workspace / ".git"), "GIT_WORK_TREE": str(self.workspace)}
+        for event in ("SessionStart", "UserPromptSubmit", "SubagentStart"):
+            for cwd, environment in ((separate, overrides), (incomplete, {})):
+                with self.subTest(event=event, cwd=cwd.name):
+                    payload = self.event(event, cwd=str(cwd), source="fork" if event == "SessionStart" else "")
+                    result = self.run_hook(payload, extra_environment=environment)
+                    self.assertEqual((result.returncode, result.stdout, result.stderr), (0, "", ""))
+                    self.assertFalse((cwd / ".littlepowers").exists())
+
+    def test_loaded_hook_cannot_import_from_a_stale_plugin_root(self) -> None:
+        self.start_state()
+        stale = self.workspace / "old" / "scripts"
+        stale.mkdir(parents=True)
+        (stale / "littlepowers_state.py").write_text(
+            "raise RuntimeError('loaded stale candidate')\n", encoding="utf-8"
+        )
+        result = self.run_hook(
+            self.event("SessionStart", source="startup"),
+            extra_environment={"QODER_PLUGIN_ROOT": str(stale.parent)},
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Finish the interrupted change", result.stdout)
+
+    @unittest.skipUnless(shutil.which("git"), "requires local Git")
+    def test_inherited_git_environment_cannot_hide_a_tracked_checkpoint(self) -> None:
+        self.start_state()
+        other = self.workspace / "other"
+        for project in (self.workspace, other):
+            subprocess.run(["git", "init", "-q", str(project)], check=True, timeout=8)
+        subprocess.run(
+            ["git", "-C", str(self.workspace), "add", "-f", "--", ".littlepowers/state.json"],
+            check=True, timeout=8,
+        )
+        for inherited in (
+            {"GIT_DIR": str(other / ".git"), "GIT_WORK_TREE": str(other)},
+            {"GIT_INDEX_FILE": str(other / ".git" / "index")},
+        ):
+            result = self.run_hook(self.event(source="fork"), extra_environment=inherited)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, "")
+            self.assertIn("Git-tracked", result.stderr)
 
     @staticmethod
     def writer(state: dict[str, object], **extra: object) -> argparse.Namespace:
@@ -258,7 +357,7 @@ class RecoveryHookTests(unittest.TestCase):
         self.assertEqual(outputs[0], outputs[1])
         self.assertEqual(outputs[1], outputs[2])
 
-    def test_qoder_plugin_root_wins_over_other_variables(self) -> None:
+    def test_loaded_hook_ignores_unrelated_plugin_variables(self) -> None:
         self.start_state()
 
         result = self.run_hook(
@@ -372,6 +471,13 @@ class RecoveryHookTests(unittest.TestCase):
         context = json.loads(session.stdout)["hookSpecificOutput"]["additionalContext"]
         self.assertIn("transferred", context)
         self.assertIn(str(handed_off["handoff"]["target_workflow_id"]), context)
+        for source_name in ("fork", "new"):
+            fork = self.dispatch_session(source_name)
+            self.assertEqual(fork.count("Littlepowers workflow handoff"), 1)
+            self.assertIn(handed_off["handoff"]["target_workflow_id"], fork)
+            self.assertIn(str(self.workspace.resolve()), fork)
+            self.assertNotIn("Run Task 3", fork)
+        self.assertEqual(state_module.load_state(self.workspace), handed_off)
         self.assertEqual(prompt.stdout, "")
         self.assertEqual(worker.stdout, "")
 
@@ -510,6 +616,12 @@ class RecoveryHookTests(unittest.TestCase):
         self.assertIn('"mode": "blocking"', context)
         self.assertIn('"state": "waiting"', context)
         self.assertNotIn("# Gate", context)
+        before = state_module.load_state(self.workspace)
+        for source in ("new", "fork"):
+            refreshed = self.dispatch_session(source)
+            self.assertIn('"state": "waiting"', refreshed)
+            self.assertNotIn("# Gate", refreshed)
+        self.assertEqual(state_module.load_state(self.workspace), before)
 
 
 if __name__ == "__main__":

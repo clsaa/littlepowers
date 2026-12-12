@@ -54,6 +54,76 @@ class NativeMirrorTests(unittest.TestCase):
             self.assertEqual(result["status"], "unavailable")
             self.assertEqual(result["operations"], [])
 
+    def test_model_switch_requires_a_current_list_and_retains_the_original_ids(self):
+        data = self.synced()
+        data["receipt"]["scope"]["model"] = "previous"
+        data["model"] = "current"
+        data["tasks"][0]["status"] = "completed"
+        for tools in ([], self.data()["tools"]):
+            data["tools"] = tools
+            result = mirror.project(data)
+            self.assertEqual(result["status"], "unavailable")
+            self.assertEqual(result["operations"], [])
+        data["observation_source"] = "list-read"
+        result = mirror.project(data)
+        self.assertEqual(result["scope"]["model"], "current")
+        self.assertEqual(len(result["operations"]), 1)
+        self.assertEqual(result["operations"][0]["row"]["native_id"], "1")
+        data["observed"] = []
+        self.assertEqual(mirror.project(data)["status"], "conflict")
+
+    def test_changed_backend_or_list_never_blindly_recreates_rows(self):
+        for change in ({"tools": ["TodoWrite"]}, {"list_id": "another-list"}):
+            data = self.synced("qoder")
+            data.update(change, observation_source="list-read")
+            original = copy.deepcopy(data["observed"])
+            for empty in ([], original[:1], None):
+                data["observed"] = empty
+                result = mirror.project(data)
+                self.assertIn(result["status"], ("unavailable", "conflict"))
+                self.assertEqual(result["operations"], [])
+            data["observed"] = original
+            self.assertEqual(mirror.project(data)["status"], "noop")
+            data["observed"][0]["title"] = "User correction"
+            self.assertEqual(mirror.project(data)["status"], "conflict")
+
+    def test_legacy_receipt_lacks_model_and_cannot_attest_a_new_surface(self):
+        data = self.synced("codex", ["update_plan"])
+        data.update(model="new-choice", observation_source="tool-response")
+        self.assertEqual(mirror.project(data)["status"], "unavailable")
+        data["observation_source"] = "assume"
+        with self.assertRaises(ValueError):
+            mirror.project(data)
+
+    def test_new_bulk_list_with_reordered_rows_is_never_replaced(self):
+        data = self.synced("codex", ["update_plan"])
+        data.update(list_id="new-list", observation_source="list-read")
+        data["observed"].reverse()
+        result = mirror.project(data)
+        self.assertEqual(result["status"], "conflict")
+        self.assertEqual(result["operations"], [])
+
+    def test_bulk_manual_reordering_survives_model_switch_or_lost_receipt(self):
+        for host, tool in (("codex", "update_plan"), ("claude", "TodoWrite"),
+                           ("qoder", "TodoWrite"), ("opencode", "todowrite")):
+            for change in ({}, {"model": "new-model", "observation_source": "list-read"},
+                           {"receipt": None}):
+                with self.subTest(host=host, change=change):
+                    data = self.synced(host, [tool])
+                    data.update(change)
+                    data["observed"].reverse()
+                    result = mirror.project(data)
+                    self.assertEqual(result["status"], "conflict")
+                    self.assertEqual(result["operations"], [])
+
+    def test_approved_plan_reordering_can_update_unchanged_bulk_list(self):
+        data = self.synced("codex", ["update_plan"])
+        data["tasks"].reverse()
+        result = mirror.project(data)
+        self.assertEqual(result["status"], "ready")
+        self.assertEqual(result["operations"], [{"action": "replace", "rows": result["desired"]}])
+        self.assertTrue(result["desired"][0]["key"].endswith(":T2"))
+
     def test_create_stable_keys_and_no_mutation(self):
         data = self.data()
         original = copy.deepcopy(data)

@@ -33,16 +33,74 @@ class LiveEvalTests(unittest.TestCase):
                 return '\n'.join(json.dumps(e) for e in events), stderr
         argv = ['run_codex_live.py', '--workspace', str(workspace), '--case', 'tiny', *extra]
         stdout, errors = io.StringIO(), io.StringIO()
-        with patch.object(sys, 'argv', argv), patch.object(runner.os, 'killpg', create=True), patch.object(runner.subprocess, 'Popen', return_value=Host()), \
+        with patch.object(sys, 'argv', argv), patch.object(runner.os, 'killpg', create=True), patch.object(runner.subprocess, 'Popen', return_value=Host()) as launch, \
              patch.object(runner.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, version, '')), \
              contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(errors):
             result = runner.main()
+        self.command = launch.call_args.args[0]
+        self.launch_options = launch.call_args.kwargs
         return result, stdout.getvalue() + errors.getvalue()
 
     def workspace(self, directory):
         workspace = Path(directory) / 'fixture'
         (workspace / '.git').mkdir(parents=True)
         return workspace
+
+    def test_defaults_preserve_host_settings_and_unknown_observations(self):
+        events = [
+            {'type': 'thread.started', 'model': CANARY, 'effort': CANARY},
+            {'type': 'turn.started', 'settings': {'model': CANARY}},
+            {'type': 'item.completed', 'item': {'type': 'collab_tool_call', 'model': CANARY}},
+            {'type': 'turn.completed', 'usage': {'cache_write_input_tokens': 12}},
+        ]
+        with tempfile.TemporaryDirectory(prefix='littlepowers-live.') as directory:
+            _, output = self.invoke(self.workspace(directory), events)
+            report = json.loads((Path(directory) / 'fixture-run.json').read_text())
+            self.assertEqual(report['report_version'], 3)
+            self.assertNotIn(CANARY, output + json.dumps(report))
+            self.assertIn('--ignore-user-config', self.command)
+            self.assertIn('approval_policy="never"', self.command)
+            self.assertNotIn('-m', self.command)
+            self.assertNotIn('--enable', self.command)
+            self.assertEqual(self.launch_options.get('stdin'), subprocess.DEVNULL)
+            self.assertNotIn('model_reasoning_effort', ' '.join(self.command))
+            self.assertEqual(report['requested'], {'model': None, 'effort': None, 'multi_agent_v2': None})
+            for field in report['requested']:
+                self.assertIsNone(report['observed'][field])
+            self.assertEqual(report['observed']['completed_collaboration_calls'], 1)
+            self.assertEqual(report['events'][-1]['usage'], {'cache_write_input_tokens': 12})
+
+    def test_explicit_overrides_are_requests_even_if_host_fails(self):
+        with tempfile.TemporaryDirectory(prefix='littlepowers-live.') as directory:
+            extra = ['--model', 'gpt-5.6-sol', '--effort', 'max', '--enable-multi-agent-v2']
+            result, output = self.invoke(self.workspace(directory), [], extra=extra, code=2)
+            self.assertEqual(result, 2)
+            self.assertIn('model_reasoning_effort="max"', self.command)
+            self.assertEqual(self.command[self.command.index('-m') + 1], 'gpt-5.6-sol')
+            self.assertEqual(self.command[self.command.index('--enable') + 1], 'multi_agent_v2')
+            report = json.loads((Path(directory) / 'fixture-run.json').read_text())
+            self.assertEqual(report['requested'], {'model': 'gpt-5.6-sol', 'effort': 'max',
+                                                    'multi_agent_v2': True})
+            self.assertIsNone(report['observed']['model'])
+            self.assertIsNone(report['observed']['effort'])
+            self.assertIsNone(report['observed']['multi_agent_v2'])
+            self.assertNotIn(CANARY, output)
+
+    def test_resume_uses_exact_uuid_without_carrying_a_model_or_feature_override(self):
+        session = '12345678-1234-4234-8234-123456789abc'
+        with tempfile.TemporaryDirectory(prefix='littlepowers-live.') as directory:
+            self.invoke(self.workspace(directory), [], extra=['--resume', session, '--case', 'followup'])
+            self.assertEqual(self.command[-3:-1], ['resume', session])
+            self.assertNotIn('-m', self.command)
+            self.assertNotIn('--enable', self.command)
+
+    def test_invalid_overrides_are_rejected_before_launch(self):
+        for extra in (['--model', 'model\nname'], ['--effort', 'max"\nx="yes'],
+                      ['--resume', 'latest'], ['--effort', '']):
+            with tempfile.TemporaryDirectory(prefix='littlepowers-live.') as directory:
+                with self.assertRaises(SystemExit):
+                    self.invoke(self.workspace(directory), [], extra=extra)
+                self.assertFalse((Path(directory) / 'fixture-run.json').exists())
 
     def test_default_report_excludes_payloads_in_all_observable_events(self):
         events = [{'type': 'item.completed', 'item': {'type': kind, 'text': CANARY,

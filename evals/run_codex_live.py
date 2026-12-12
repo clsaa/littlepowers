@@ -66,7 +66,7 @@ def minimal_event(event):
     usage = event.get("usage")
     if isinstance(usage, dict):
         result["usage"] = {key: usage[key] for key in
-                           ("input_tokens", "cached_input_tokens", "output_tokens")
+                           ("input_tokens", "cached_input_tokens", "cache_write_input_tokens", "output_tokens")
                            if type(usage.get(key)) is int and 0 <= usage[key] < 2**63}
     return result
 
@@ -98,14 +98,26 @@ def main() -> int:
     parser.add_argument("--timeout", type=int, default=600)
     parser.add_argument("--codex", default="codex")
     parser.add_argument("--git", default=shutil.which("git"))
-    parser.add_argument("--model", default="gpt-5.6-sol")
-    parser.add_argument("--effort", default="max")
+    parser.add_argument("--model", help="Explicit model request for a reproducible comparison")
+    parser.add_argument("--effort", help="Explicit reasoning effort supported by the host")
+    parser.add_argument("--enable-multi-agent-v2", action="store_true", default=None,
+                        help="Explicitly request the multi_agent_v2 feature for this run")
     parser.add_argument("--sandbox", choices=["read-only", "workspace-write"], default="workspace-write")
     parser.add_argument("--sensitive-log", action="store_true",
                         help="also retain unredacted observable payloads and stderr in a private sensitive JSON file")
     args = parser.parse_args()
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", args.label):
         parser.error("label must contain 1..64 letters, digits, underscores or hyphens")
+    if args.model is not None and not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._/+:~-]{0,127}", args.model):
+        parser.error("expected a model identifier up to 128 characters")
+    if args.effort is not None and not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", args.effort):
+        parser.error("expected an effort identifier up to 32 characters")
+    if args.resume is not None:
+        try:
+            if str(UUID(args.resume)) != args.resume:
+                raise ValueError
+        except ValueError:
+            parser.error("resume requires the exact canonical thread UUID")
     if args.timeout <= 0 or not args.git:
         parser.error("a positive timeout and an available Git executable are required")
     workspace = args.workspace.resolve()
@@ -145,8 +157,13 @@ def main() -> int:
     prompt = (f'Use $littlepowers:using-littlepowers by reading {ROOT}/skills/using-littlepowers/SKILL.md. '
               'This source tree is the candidate under test; use its references and scripts.\n' + prompts[args.case])
     command = [args.codex, "exec", "--ignore-user-config", "-s", args.sandbox,
-               "-c", 'approval_policy="never"', "-c", f'model_reasoning_effort="{args.effort}"',
-               "--enable", "multi_agent_v2", "-m", args.model, "--json", "-C", str(workspace)]
+               "-c", 'approval_policy="never"', "--json", "-C", str(workspace)]
+    if args.model:
+        command += ["-m", args.model]
+    if args.effort:
+        command += ["-c", f'model_reasoning_effort="{args.effort}"']
+    if args.enable_multi_agent_v2:
+        command += ["--enable", "multi_agent_v2"]
     if args.resume:
         command += ["resume", args.resume, prompt]
     else:
@@ -168,7 +185,8 @@ def main() -> int:
     env = os.environ.copy()
     env["PATH"] = str(Path(args.git).parent) + os.pathsep + env["PATH"]
     # Host text remains in memory until projected or explicitly opted into sensitive logging.
-    process = subprocess.Popen(command, cwd=workspace, env=env, text=True,
+    # The prompt is complete. codex exec can append any redirected stdin.
+    process = subprocess.Popen(command, cwd=workspace, env=env, text=True, stdin=subprocess.DEVNULL,
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                start_new_session=os.name == "posix")
     try:
@@ -184,7 +202,16 @@ def main() -> int:
     observed = list(observable_events(output))
     events = [minimal_event(event) for event in observed]
     thread_id = thread_identity(observed)
-    report = {"report_version": 2, "case": args.case, "label": args.label, "model": args.model, "effort": args.effort,
+    # The exec JSONL schema exposes no effective model, effort or feature
+    # version. Never infer those values from flags, stderr or agent messages.
+    requested = {"model": args.model, "effort": args.effort, "multi_agent_v2": args.enable_multi_agent_v2}
+    settings = {"model": None, "effort": None, "multi_agent_v2": None,
+                "completed_collaboration_calls": sum(
+                    event["type"] == "item.completed" and event.get("item_type") == "collab_tool_call"
+                    for event in events
+                )}
+    report = {"report_version": 3, "case": args.case, "label": args.label,
+              "requested": requested, "observed": settings,
               "sandbox": args.sandbox,
               "codex_version": version, "candidate_digest": candidate_digest.hexdigest(),
               "exit_code": code, "elapsed_seconds": round(time.monotonic()-started, 2),

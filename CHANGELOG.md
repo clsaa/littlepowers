@@ -4,6 +4,32 @@ All notable changes are recorded here. The project follows [Semantic Versioning]
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-12
+
+### Added
+
+- Optional read-only native workflow checks for Codex Persistent, Claude Code
+  workflows, Qoder Forge and manual OpenCode stages. Match the approved task,
+  revision, file digests and evidence without granting approval or completion.
+- Current-session version comparisons, an explicit Hook launcher probe, more
+  desktop and CLI identifiers, and a distinct handoff delivery diagnostic.
+- The Claude callback status now includes the outcome of the exact review
+  gate independently of the child process exit code.
+
+### Fixed
+
+- Dispatch recovery on supported forks and Qoder CLI `/new`. Keep empty roots
+  quiet and prevent a stale environment path from selecting a different
+  state module once the Hook is running.
+- Reconcile checklist identity and callable tools after a model or backend
+  switch. Old receipts cannot recreate a missing list.
+
+### Changed
+
+- Codex live evaluation report v3 separates requested settings from observed
+  events. Model, effort and the multi-agent feature now require explicit
+  overrides. Runtime ledger schema 4 and protocol 1.3 are unchanged.
+
 ## [1.7.0] - 2026-11-30
 
 ### Added
@@ -545,7 +571,8 @@ The first stable release. Multi-host support (Codex, Claude Code, Qoder, OpenCod
 
 - Created the initial Codex plugin and planning workflow.
 
-[Unreleased]: https://github.com/clsaa/littlepowers/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/clsaa/littlepowers/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/clsaa/littlepowers/compare/v1.7.0...v1.8.0
 [1.7.0]: https://github.com/clsaa/littlepowers/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/clsaa/littlepowers/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/clsaa/littlepowers/compare/v1.5.0...v1.5.1

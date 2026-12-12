@@ -47,7 +47,7 @@ const runRecoveryHook = (hookEventName, cwd) =>
       try {
         child = execFile(
           launcher,
-          [HOOK_SCRIPT],
+          ['-I', '-B', HOOK_SCRIPT],
           { timeout: HOOK_TIMEOUT_MS, maxBuffer: 256 * 1024 },
           (error, stdout) => {
             if (error) {

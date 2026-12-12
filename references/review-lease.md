@@ -151,10 +151,24 @@ session UUID, the optional standard-library runner may arm one sleeper:
   --gate-revision <opened-revision> --session <session-uuid>
 ```
 
-Use its `status` command for bounded job metadata. It invokes at most one normal
+Use `status --root <canonical-root> --workflow <id> --gate-revision <opened-revision>`
+on the runner for bounded job metadata. Its `status` records the callback process.
+`completed` means exit zero. Separately, `gate_outcome` checks the exact workflow
+and opening revision against the open gate and latest durable resolution.
+`open`, `unconfirmed`, `gate_changed`, `workflow_changed` and `state_unavailable`
+cannot establish approval. A recorded resolution does not prove who caused it.
+If `manual_recovery` is true, inspect the current gate manually. Never replay
+an old job, revive a cancellation or infer approval from a missing gate.
+
+The runner invokes at most one normal
 `claude -p --resume <session-id>` call, with no shell, `--continue`, permission
 bypass, model/effort override, polling, transcript read, output persistence, or
 retry. Losing the sleeper leaves the durable gate available for manual resume.
+Claude Code can [refuse a redirected resume of a running background
+session](https://code.claude.com/docs/en/sessions#resume-a-running-background-session).
+Startup flags such as `--plugin-dir` and `--tools` may be absent on resume.
+Use manual recovery if exact-session access, plugin identity or the required
+tool restrictions cannot be established. Never fork to work around a refusal.
 
 ### Qoder and OpenCode
 

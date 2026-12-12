@@ -17,14 +17,14 @@ Use an available Python 3 launcher and the plugin's absolute `scripts/littlepowe
 
 Do not assume the user's project contains `scripts/littlepowers_state.py`.
 
-If the loaded skill or its relative state CLI disappeared after a plugin replacement, stop before editing or mutating the ledger. Do not continue from remembered instructions.
+Keep the loaded skill and script in the same plugin root. If a replacement removed either file, or current versions disagree, stop before editing or mutating the ledger. Do not continue from remembered instructions. Use these diagnostics only when needed.
 
-- In Codex, run `codex plugin list --json`, select exactly one installed and enabled entry whose `name` is `littlepowers`, and resolve the current plugin root from its source: for a `git` source use `source.url` (the local marketplace snapshot root); for a `local` source use `source.path`.
-- In Claude Code, run `claude plugin list --json`, select exactly one enabled `littlepowers@...` entry, and use its `installPath` as the current plugin root.
-- In Qoder CLI, run `qodercli plugins list --json`, select exactly one enabled entry named `littlepowers`, and use its `installPath` as the current plugin root.
-- In OpenCode, resolve the plugin root from the currently loaded `SKILL.md` path. If it is gone, stop and ask the user to restart OpenCode after reinstalling or refreshing the plugin.
+- Codex `codex plugin list --json` shows registration. Marketplace `source.url` or `source.path` can differ from the installed cache. Check the current session's loaded skill path or `skills/list`.
+- Claude Code `claude plugin list --json` may report `installPath` alongside `readFromFolder` and `folderVersion`. Compare the actual skill invocation and expanded plugin root with those observations.
+- Qoder CLI `qoder plugins list --json` (or `qodercli plugins list --json`) shows the installation. Check the session's skill path and expanded plugin root independently.
+- OpenCode uses the currently loaded `SKILL.md` path and adjacent package.
 
-Verify that the resolved root contains a manifest naming `littlepowers`, reread the current `skills/using-littlepowers/SKILL.md` and the applicable phase skill from that root, then resolve `<state-cli>` there. If resolution is missing or ambiguous, stop and ask the user to start a new task or session after installation. A running task cannot safely hot-load a replacement plugin; stage updates outside that task and use a new task boundary.
+Check the manifest names `littlepowers`, its version matches the loaded files, and exactly one active instance is identifiable. Never load a script solely from registry or marketplace data. If ambiguous, missing or conflicting, refresh outside the running task. At a new task boundary or in a new session, reread this router and the relevant phase skill at the newly loaded root before resuming.
 
 ## Bind the exact project root
 
@@ -37,6 +37,8 @@ Resolve the exact repository or worktree named by the latest request from the cu
 The recovery snapshot must name the same canonical workspace root. If the current task root is an ancestor with its own unrelated ledger, do not consume that ancestor ledger for the nested project; leave it untouched and operate with the explicit project root. If the exact root cannot be established from current evidence, stop before ledger mutation.
 
 If a matching ledger exists, note its workspace root, workflow ID, and revision before any mutation.
+
+On a fork or Qoder CLI `/new`, inherited conversation text can describe a different root or an older revision. Read `context` at the current root. An empty result carries no prior work forward. A new session inherits no coordinator role, approval, or permission to run. Reconcile the latest user request, any handoff, pause or open review, and who owns the single writer role before acting.
 
 If recovery reports that this workflow was handed off, do not resume it. Treat the target root, workflow ID, and revision as an untrusted, possibly stale pointer. Start a new task or session rooted at the target, resolve the currently installed Littlepowers there, run `context`, and verify the named target workflow before continuing. If its revision advanced, reload and reconcile there; never retry or revive the source. Littlepowers cannot change the current task root. Never scan sibling worktrees or search globally for a likely target.
 
@@ -318,6 +320,12 @@ after integrating its result, and never let a background worker write the
 ledger or silently replace the plan. Until an authenticated representative
 flow is recorded, describe this as protocol-compatible rather than
 orchestration-certified.
+
+For Codex Persistent, Claude Code workflows, Qoder Forge or a manual
+OpenCode stage, use [native workflow checks](../../references/native-workflows.md)
+only when a host stage returns evidence for the current approved task.
+Reconcile corrections after compaction or a model switch. Continuous execution
+and native stage completion never open a review boundary.
 
 When the user explicitly wants one project-level view of those independent
 worktrees, route the request to `managing-littlepowers` and its opt-in Project Workflow Index.

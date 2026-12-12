@@ -151,11 +151,11 @@ capability is not proof that the current task exposes it.
 
 - Use the current Codex native subagent/spawn tool. Do not create or fork
   user-visible Codex tasks as workers and do not invoke a nested `codex` CLI.
-- Prefer a current built-in `explorer` for bounded read-only discovery and a
-  `worker` for isolated mutation when those roles are exposed; otherwise use
-  `default` or an already approved custom agent whose effective tools and
-  sandbox match the task. Never create or edit a persistent agent definition as
-  an incidental delegation step.
+- Confirm the [effective tools and inherited sandbox](https://learn.chatgpt.com/docs/agent-configuration/subagents#approvals-and-sandbox-controls)
+  before selecting any role. A label such as `explorer` cannot prove read-only
+  isolation. Use an exposed role with a verified boundary for discovery and
+  an isolated workspace for mutation. Never create or edit a persistent agent
+  definition as an incidental delegation step.
 - Read the actual spawn schema before selecting fresh, forked, or peer/team
   context, a model, reasoning effort, sandbox, or tool boundary. Prefer fresh
   context for isolation and use a bounded/full-history fork only when
@@ -173,8 +173,9 @@ capability is not proof that the current task exposes it.
 
 ### Claude Code
 
-- Prefer an ordinary fresh subagent for context isolation. Use the built-in
-  read-only Explore agent when it fits and is currently exposed. Use a
+- Prefer an ordinary fresh subagent for context isolation. Check the effective
+  tools and inherited permissions of [Explore](https://code.claude.com/docs/en/sub-agents)
+  and include necessary project constraints in the leaf assignment. Use a
   conversation fork only when the worker needs most of the approved parent
   history: a fork inherits the conversation, system prompt, tools, model, and
   prompt cache, and it cannot spawn another fork.
@@ -201,8 +202,8 @@ capability is not proof that the current task exposes it.
   Teams only after a separate explicit proposal for genuine peer coordination;
   treat a team as session-only.
 - Resolve models and effort from the current `/model` or `--list-models`
-  surface. Prefer `Auto`/inheritance; role-relative Efficient, Performance, or
-  Ultimate tiers may be proposed only when currently exposed and justified.
+  surface. Prefer `Auto` or inheritance. Propose a role-specific tier only
+  when currently exposed, justified and authorized for that account.
   Do not hard-code the rolling provider model catalog into Littlepowers.
 - Enforce leaf depth with the current tool boundary, such as
   `disallowedTools: [Agent]`. For read-only work, restrict visible tools or

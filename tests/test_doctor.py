@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -37,6 +38,106 @@ class DoctorObservationTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("ok: ledger: absent", result.stdout)
         self.assertNotIn("host observations", result.stdout)
+        self.assertNotIn("Hook launcher", result.stdout)
+
+    def test_runtime_versions_are_evidence_not_replacement_paths(self) -> None:
+        root = STATE_CLI.parents[1]
+        version = json.loads((root / "package.json").read_bytes())["version"]
+        runtime = {"registered": version, "loaded": version, "loaded_root": str(root)}
+        for host in (
+            "codex", "codex-cli", "codex-desktop", "claude", "claude-code", "claude-cli", "claude-desktop",
+            "qoder-cli", "qoder-ide", "qoder-desktop", "opencode",
+        ):
+            with self.subTest(host=host):
+                result = self.doctor(host=host, runtime=runtime)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("runtime identity: consistent", result.stdout)
+                self.assertIn("loaded_root=matches", result.stdout)
+                self.assertIn(f"script={version}", result.stdout)
+        for changed in (
+            {"source": "1.6.0"}, {"loaded": "1.6.0"}, {"cached": "1.7.1"},
+            {"registered": "1.5.0"}, {"loaded_root": str(self.root / "other")},
+        ):
+            result = self.doctor(runtime=runtime | changed)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("runtime identity: conflict", result.stdout)
+            if "loaded_root" in changed:
+                self.assertIn("loaded_root=differs", result.stdout)
+            self.assertNotIn(str(self.root / "other"), result.stdout)
+        for partial in ({"registered": version}, {"loaded": version}, {}):
+            result = self.doctor(runtime=partial)
+            self.assertIn("runtime identity: unverified", result.stdout)
+            self.assertIn("loaded_root=unknown", result.stdout)
+        for bad in ({"loaded_root": "../x"}, {"cached": "1\n2"}, {"installPath": "/tmp"}):
+            self.assertEqual(self.doctor(runtime=bad).returncode, 2)
+        self.assertFalse((self.root / ".littlepowers").exists())
+
+    def test_event_source_is_separate_from_evidence_source(self) -> None:
+        checkpoint = self.start()
+        hook = {
+            "status": "injected", "event": "SessionStart", "source": "host-event",
+            "workflow_id": checkpoint["workflow_id"], "revision": checkpoint["revision"],
+        }
+        for host, source in (("qoder-cli", "new"), ("qoder-ide", "startup"),
+                             ("claude-cli", "fork"), ("codex-desktop", "compact")):
+            result = self.doctor(host=host, hook_injection=hook | {"session_source": source})
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn(f"host-event, SessionStart, {source}", result.stdout)
+        for event in ("SubagentStart", "PostCompact"):
+            self.assertEqual(self.doctor(hook_injection=hook | {"event": event}).returncode, 0)
+        for host, event, source in (
+            ("qoder-cli", "SessionStart", "fork"), ("codex", "SessionStart", "new"),
+            ("claude-cli", "UserPromptSubmit", "fork"), ("claude-cli", "SessionStart", []),
+        ):
+            result = self.doctor(host=host, hook_injection=hook | {"event": event, "session_source": source})
+            self.assertEqual(result.returncode, 2)
+
+    def test_transferred_checkpoint_is_not_active_recovery(self) -> None:
+        source_root = self.root
+        source = self.start()
+        self.root = source_root / "target"
+        self.root.mkdir()
+        target = self.start()
+        self.root = source_root
+        result = self.cli(
+            "handoff", "--workflow", source["workflow_id"], "--expect-revision", str(source["revision"]),
+            "--target-root", str(self.root / "target"), "--target-workflow", target["workflow_id"],
+            "--target-revision", str(target["revision"]),
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        hook = {
+            "status": "injected", "source": "host-event", "event": "SessionStart",
+            "workflow_id": source["workflow_id"], "revision": json.loads(result.stdout)["revision"],
+        }
+        current = self.doctor(hook_injection=hook | {"session_source": "new"})
+        self.assertIn("Hook handoff: injected", current.stdout)
+        self.assertNotIn("Hook injection: injected", current.stdout)
+        for change in ({"revision": source["revision"]}, {"workflow_id": target["workflow_id"]},
+                       {"event": "UserPromptSubmit"}, {"event": "SubagentStart"}):
+            result = self.doctor(hook_injection=hook | change)
+            self.assertIn("Hook injection: not observed", result.stdout)
+            self.assertNotIn("Hook handoff: injected", result.stdout)
+
+    def test_launcher_check_runs_the_installed_launcher_on_request_only(self) -> None:
+        result = self.cli("doctor", "--check-launcher")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Hook launcher: available (Python 3.", result.stdout)
+        self.assertFalse((self.root / ".littlepowers").exists())
+
+    @unittest.skipIf(os.name == "nt", "POSIX PATH probe")
+    def test_unusable_interpreter_does_not_leak_or_change_ledger_health(self) -> None:
+        stub = self.root / "python3"
+        stub.write_text("#!/bin/sh\necho CANARY >&2\nexit 69\n", encoding="utf-8")
+        stub.chmod(0o700)
+        result = subprocess.run(
+            [sys.executable, str(STATE_CLI), "--root", str(self.root), "doctor", "--check-launcher"],
+            env={**os.environ, "PATH": f"{self.root}:{os.environ['PATH']}"},
+            text=True, capture_output=True, timeout=8,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Hook launcher: unavailable (exit 69", result.stdout)
+        self.assertNotIn("CANARY", result.stdout + result.stderr)
+        self.assertFalse((self.root / ".littlepowers").exists())
 
     def test_registry_skill_and_blocked_hook_are_independent(self) -> None:
         result = self.doctor(

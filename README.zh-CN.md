@@ -7,6 +7,13 @@
 
 [English](README.md)
 
+[下载 v1.8.0](https://github.com/clsaa/littlepowers/releases/tag/v1.8.0) · [安装](#安装本地-v180) · [升级](#更新与回滚)
+
+**[v1.8.0 正式版](docs/releases/v1.8.0.md)** 支持在分叉和 Qoder CLI
+`/new` 时重新核对工作区，区分已加载插件和安装缓存，并按已批准的计划核对宿主返回的结果。
+Codex Persistent、Claude Code 工作流、Qoder Forge 和 OpenCode 手动阶段可按需使用
+[原生工作流检查](references/native-workflows.md)。最终验收仍由根协调者负责。
+
 Littlepowers 是一个同时面向 Codex、Claude Code、Qoder 与 OpenCode 的“按风险规划 + 任务恢复 + 工程纪律”协议。它帮助 Agent 在编码前固定重要决策，在中断后恢复最后一个可靠 checkpoint，并按证据调试、审查重要改动、按实际影响面完成验证；只有并行收益足以覆盖协调成本时，才会建议选择性启用宿主原生子 Agent。
 
 它受 [Superpowers](https://github.com/obra/superpowers) 启发，但不是 fork、没有运行时依赖，也不隶属于 Superpowers 或 obra。
@@ -63,7 +70,7 @@ Lean、Compact 与 Full 的规划产物可以形成确定性的 Review Gate。�
 
 三个只读 Hook 负责提供状态：
 
-- `SessionStart`：启动、resume、clear、compact 后提供完整但有上限的快照；
+- `SessionStart` 会在启动、恢复、清空、压缩、受支持的分叉和 Qoder CLI `/new` 时重新读取检查点。新会话与分叉不继承执行权限，继续前应核对当前根目录和交接状态。
 - `UserPromptSubmit`：每个受支持的新提示前提供更短的提醒；
 - `SubagentStart`：标记父任务由协调 Agent 写入，worker 只读。
 
@@ -139,6 +146,27 @@ Littlepowers 可独立运行。若把它和 Superpowers 同时设为默认 route
 - Python 3.9+
 - Windows 上安装 Git Bash
 
+## 安装本地 v1.8.0
+
+将 [`littlepowers-v1.8.0.zip`](https://github.com/clsaa/littlepowers/releases/download/v1.8.0/littlepowers-v1.8.0.zip) 解压到固定位置，只运行对应宿主的命令。
+外层目录是 Codex 本地市场，里面的 `littlepowers` 是插件目录。已有同名市场时，
+先按[更新与回滚](#更新与回滚)处理旧版本。可用 [SHA256SUMS](https://github.com/clsaa/littlepowers/releases/download/v1.8.0/SHA256SUMS) 校验两个安装包。
+
+```bash
+# Codex
+codex plugin marketplace add /absolute/path/littlepowers-v1.8.0
+codex plugin add littlepowers@littlepowers
+
+# Claude Code
+claude plugin marketplace add /absolute/path/littlepowers-v1.8.0/littlepowers
+claude plugin install littlepowers@littlepowers
+
+# Qoder CLI
+qoder plugins install /absolute/path/littlepowers-v1.8.0/littlepowers
+```
+
+Qoder 桌面版使用独立的 [`littlepowers-qoder-v1.8.0.zip`](https://github.com/clsaa/littlepowers/releases/download/v1.8.0/littlepowers-qoder-v1.8.0.zip)。检查 Hook 后新建会话。
+
 ## 安装到 Codex
 
 1.4.1 新增原生任务清单镜像：有多个实际步骤时，使用当前宿主暴露的
@@ -152,10 +180,10 @@ Codex CLI 0.152.0 起默认关闭计划工具。需要原生清单时，在 Code
 其中的 `enabled = true`），随后新建会话；若桌面端仍沿用旧配置，再重启应用。
 这不会更改模型/思考强度或开启子 Agent，Littlepowers 不会未经允许自动修改配置。
 
-按精确 tag 安装 1.7.0：
+使用以下命令固定到正式版标签。
 
 ```bash
-codex plugin marketplace add clsaa/littlepowers --ref v1.7.0
+codex plugin marketplace add clsaa/littlepowers --ref v1.8.0
 codex plugin add littlepowers@littlepowers
 ```
 
@@ -171,17 +199,19 @@ $littlepowers:using-littlepowers 请使用完整的 brainstorm、spec、design�
 $littlepowers:managing-littlepowers 运行 doctor，并显示当前 workflow。
 ```
 
-Codex 的 Queue 用于延迟消息，`/side` 或 `/btw` 用于无关问题。Littlepowers 不再推荐 `/goal`，避免出现两个目标事实源。
+Queue 可延迟发送跟进消息。在[支持持续模式的桌面版本](https://learn.chatgpt.com/docs/long-running-work?surface=app)中，
+`/goal` 与 `/persistent` 都可以开启持续执行。部分客户端仍使用带独立目标的旧版 Goal。
+保持一个已批准目标，暂停、用户纠正和待审边界在两种模式下都有效。
 
 ## 安装到 Claude Code
 
 使用 tag 固定的本地 marketplace 安装精确版本：
 
 ```bash
-git clone --depth 1 --branch v1.7.0 \
+git clone --depth 1 --branch v1.8.0 \
   https://github.com/clsaa/littlepowers.git \
-  /absolute/path/littlepowers-v1.7.0
-claude plugin marketplace add /absolute/path/littlepowers-v1.7.0
+  /absolute/path/littlepowers-v1.8.0
+claude plugin marketplace add /absolute/path/littlepowers-v1.8.0
 claude plugin install littlepowers@littlepowers
 ```
 
@@ -207,24 +237,29 @@ python3 /path/to/littlepowers/scripts/littlepowers_review_runner.py schedule \
 
 它在截止时最多调用一次正常的 `claude -p --resume <session-uuid>`，不保存模型输出、不重试，也不绕过现有权限。拿不到精确会话 UUID 时应手动继续。
 
+用 runner 的 `status` 单独查看 `gate_outcome`。即使进程退出码为 0，原审批也可能仍然开放。
+无法恢复原会话或原工具限制时，按[手动恢复说明](references/review-lease.md)处理。
+
 ## 安装到 Qoder
 
 Qoder CLI 与 Qoder IDE 共用同一套插件结构。
 
-Qoder 桌面版可从 [GitHub 发行页](https://github.com/clsaa/littlepowers/releases/tag/v1.7.0)
-下载 `littlepowers-qoder-v1.7.0.zip`，在 **扩展 → 添加插件 → 导入插件** 中导入。
+Qoder 桌面版请下载 [`littlepowers-qoder-v1.8.0.zip`](https://github.com/clsaa/littlepowers/releases/download/v1.8.0/littlepowers-qoder-v1.8.0.zip)，
+在 **扩展 → 添加插件 → 导入插件** 中导入。
 在新任务中选择本机工作区，即可使用工作区恢复。
 
 使用 tag 固定的本地检出安装精确版本：
 
 ```bash
-git clone --depth 1 --branch v1.7.0 \
+git clone --depth 1 --branch v1.8.0 \
   https://github.com/clsaa/littlepowers.git \
-  /absolute/path/littlepowers-v1.7.0
-qodercli plugins install /absolute/path/littlepowers-v1.7.0
+  /absolute/path/littlepowers-v1.8.0
+qoder plugins install /absolute/path/littlepowers-v1.8.0
 ```
 
-本地检出可用 `qodercli plugins install /path/to/littlepowers` 安装。重启会话或执行 `/skills reload`，并先检查插件 Hook 再信任。Qoder IDE 通过 Marketplace 面板安装，或导入本地插件目录。
+本地检出可用 `qoder plugins install /path/to/littlepowers` 安装。npm 包也提供 `qodercli` 命令。
+重启会话或执行 `/plugins reload`，先检查插件 Hook 再信任。Qoder IDE 通过 Marketplace
+面板安装或导入本地插件目录。在每个客户端分别核实 Hook 是否实际送达。
 
 显式调用：
 
@@ -242,15 +277,24 @@ qodercli plugins install /absolute/path/littlepowers-v1.7.0
 
 ## 安装到 OpenCode
 
-在 `opencode.json`（全局或项目级）的 `plugin` 数组中加入：
+使用本地解压包时，在 `opencode.json` 的 `plugin` 数组中加入以下
+[插件路径](https://opencode.ai/docs/plugins/)，并替换为实际的绝对路径。
 
 ```json
 {
-  "plugin": ["littlepowers@git+https://github.com/clsaa/littlepowers.git#v1.7.0"]
+  "plugin": ["file:///absolute/path/littlepowers-v1.8.0/littlepowers/.opencode/plugins/littlepowers.js"]
 }
 ```
 
-重启 OpenCode。插件会把 skills 目录注册给 OpenCode 原生 skill 工具，并注入与其他宿主相同的只读 ledger 快照。验证安装：让模型列出它的技能，应能看到十一个 Littlepowers 技能。OpenCode 只在插件加载失败时才在日志里打印插件名，因此 `opencode run --print-logs "hello" 2>&1 | grep -i littlepowers` 用作失败排查：有输出表示加载出错，无输出表示正常。
+若从已发布的 Git 标签安装，则使用以下条目。
+
+```json
+{
+  "plugin": ["littlepowers@git+https://github.com/clsaa/littlepowers.git#v1.8.0"]
+}
+```
+
+重启 OpenCode，在支持该命令的版本上运行 `opencode debug skill`。确认 11 个 Littlepowers 技能及其路径都指向预期安装目录。技能发现与只读恢复应分别验证。
 
 通过技能名显式调用：
 
@@ -331,7 +375,10 @@ qodercli plugins install /absolute/path/littlepowers-v1.7.0
 
 ## 更新与回滚
 
-不要在任何宿主仍有 tracked workflow 运行时替换 Littlepowers。cachebuster 重装可能删除任务或会话启动时记录的插件路径。应先让活跃 workflow checkpoint 并完成或暂停，再安装更新并新建任务或会话。若 Codex 缓存路径已经被替换，Littlepowers 会通过宿主的 JSON 插件列表解析唯一启用的安装，重新读取当前技能后再继续；解析缺失或不唯一时必须停止。
+先保存检查点，结束或暂停活跃工作流，再更换插件。登记版本、市场来源和安装缓存可能不同。
+如果正在运行的技能路径消失或版本冲突，停止使用原会话。新建会话并确认唯一实际加载的根目录，重读技能后再写入。
+v1.7.0 与 v1.8.0 共用 schema 4 和协议 1.3。回退时重新安装已知的 v1.7.0，
+在新会话中复查 `context`。旧版缺少分叉和 `/new` 恢复，此时需要手动核对账本。
 
 第一次成功写入 schema 4 前，会在 `.littlepowers/archive/` 下创建一个带
 `pre-schema4-v<schema>` 后缀的精确原始 ledger 归档。1.2 runtime 不能读取
@@ -339,38 +386,40 @@ schema-4 当前 ledger；若要回退到 1.2，应先取消开放的 Review Gate
 把该精确的 schema-3 归档恢复为 `state.json`，再安装旧版本。不能直接手改或降级
 活跃 ledger，也不能在活跃任务中热替换插件。
 
-满足上述 ledger 前置条件后，各宿主都从精确 tag 安装或回滚，并新建任务/会话。Codex 使用：
+以下示例将已有安装升级至 `v1.8.0`。如需回滚，将版本标签和检出路径中的版本换成 `v1.7.0`。完成后新建会话。
+
+在 Codex 中重新指定插件市场的版本标签。
 
 ```bash
 codex plugin remove littlepowers@littlepowers
 codex plugin marketplace remove littlepowers
-codex plugin marketplace add clsaa/littlepowers --ref v1.7.0
+codex plugin marketplace add clsaa/littlepowers --ref v1.8.0
 codex plugin add littlepowers@littlepowers
 ```
 
-回滚时把 `--ref` 换成目标旧 tag。Claude Code 使用独立的 tag 检出作为 marketplace：
+Claude Code 使用独立的标签检出目录作为插件市场。
 
 ```bash
-git clone --depth 1 --branch v1.7.0 \
+git clone --depth 1 --branch v1.8.0 \
   https://github.com/clsaa/littlepowers.git \
-  /absolute/path/littlepowers-v1.7.0
+  /absolute/path/littlepowers-v1.8.0
 claude plugin uninstall littlepowers@littlepowers
 claude plugin marketplace remove littlepowers
-claude plugin marketplace add /absolute/path/littlepowers-v1.7.0
+claude plugin marketplace add /absolute/path/littlepowers-v1.8.0
 claude plugin install littlepowers@littlepowers
 ```
 
 Qoder CLI 直接安装同一个 tag 检出：
 
 ```bash
-git clone --depth 1 --branch v1.7.0 \
+git clone --depth 1 --branch v1.8.0 \
   https://github.com/clsaa/littlepowers.git \
-  /absolute/path/littlepowers-v1.7.0
-qodercli plugins uninstall littlepowers
-qodercli plugins install /absolute/path/littlepowers-v1.7.0
+  /absolute/path/littlepowers-v1.8.0
+qoder plugins uninstall littlepowers
+qoder plugins install /absolute/path/littlepowers-v1.8.0
 ```
 
-OpenCode 把 git 插件 URL 的 `#v1.7.0` 后缀换成目标 tag，必要时强制刷新包缓存并重启。任何宿主更新后都应新建任务/会话，确认 11 个技能并运行管理技能的 `doctor`；插件 reload 不等于 ledger 迁移。
+OpenCode 将 Git 插件 URL 后缀设为 `#v1.8.0`，必要时强制刷新包缓存并重启。任何宿主更新后都应新建任务/会话，确认 11 个技能并运行管理技能的 `doctor`；插件 reload 不等于 ledger 迁移。
 
 ## 隐私与安全
 
@@ -393,8 +442,8 @@ Littlepowers 在普通路径不选择模型或 effort。调试、审查与验证
 
 Outcome Lock 与 Review Lease 只在 bind、park/resolve、阶段转换、resume/readiness、verification 与 completion 边界增加本地 JSON 校验和 SHA-256。普通路由不会启动独立模型调用、Agent、能力探测、后台扫描、自动测试、scheduler 或 effort 覆盖，也不会读取详细 delegation reference；规划门禁会增加少量工具/续写轮次，因此存在有限的墙钟开销。只有显式 `windowed` 策略可能唤醒一次已配置宿主，它不会选择 reviewer 或模型。收益门禁后的 Host Capability Snapshot 校验器只接受显式事实，不做发现或网络访问。运行成本与显式绑定文件和声明行数成正比，与仓库大小无关，因此不会与当前 Codex、Claude Code 或 Qoder 模型发生模型参数冲突。获授权的并行执行会有意增加 worker token、延迟和集成成本，只有预期收益更高时才建议使用。
 
-- Codex 默认继承模型和 effort。GPT-6 Astra 的长任务一致性更强，但不意味着应该重复 Littlepowers 指令；其对冲突技能更敏感且可能对小任务测试过宽，因此更需要渐进披露和按影响面验证；
-- Claude Code 需区分 fresh 子 Agent、完整上下文 fork 和实验性的 session-scoped Agent Teams；当前模型包括 Fable 5.1/Fable 5、Opus 5、Sonnet 5 与 Opus 4.8，实际可用性由 provider 与组织策略决定；
+- Codex 默认继承当前设置。评测脚本只有在显式指定时才请求特定模型、推理强度或多代理开关。
+- Claude Code 的任务工具取决于模型、前后台、供应商和组织策略。切换后重新读取当前任务清单。
 - Qoder 通过 `/model` 或 `--list-models` 解析当前模型；Littlepowers 使用 Auto/继承或有理由的宿主相对 tier，不固化滚动 provider 模型列表；
 - 历史 GPT-5.6 Sol 与 Ultra 证据仍保留，但本次迭代不声称已经完成最新宿主上的认证委派实现验证。
 
@@ -402,9 +451,10 @@ Outcome Lock 与 Review Lease 只在 bind、park/resolve、阶段转换、resume
 
 [1.4.0 候选版真实 Codex 测试](evals/results/2026-09-20-v1.4.0-codex-live.md)覆盖小改动路由、批准门禁、中断与恢复，并修复了把 worker 指令误报为原生 leaf 限制的问题。当前宿主无法提供有效工具禁用或深度限制时，委派会回退为单 Agent。
 
-Codex、Qoder 桌面和 Qoder CLI 可用 `doctor --host-observations` 分别报告当前
+Codex、Claude Code、Qoder 和 OpenCode 可用 `doctor --host-observations` 分别报告当前
 会话的插件登记、技能发现和 Hook 实际注入情况。输入格式及宿主任务清单不可用时
 的账本恢复方式见[管理技能](skills/managing-littlepowers/SKILL.md)。
+用 `doctor --check-launcher` 单独检查当前 PATH 下的 Hook 启动器。启动器不可用或版本冲突会单列报告，不改变账本健康检查的退出码。
 
 先运行管理技能的 `doctor` 流程。常见原因：
 
@@ -415,7 +465,7 @@ Codex、Qoder 桌面和 Qoder CLI 可用 `doctor --host-observations` 分别报�
 - 另一个协调者推进了 revision——重新加载，不要用旧 revision 重试；
 - Review Gate 仍是 `waiting`，或因产物、Contract、Plan Map、scope、baseline 或最新对话变化而成为 `blocked`——检查 `review-status`，不要绕过；
 - 计时 callback 没有启动——当前 Codex surface 可能没有同任务一次性调度能力、Claude 会话 UUID 不可用，或 Qoder/OpenCode 需要手动恢复；持久门禁仍可恢复；
-- 活跃任务期间插件缓存被替换——解析唯一启用的安装，重读当前技能，之后的更新换到新任务边界；
+- 活跃任务期间插件缓存被替换。新建会话，确认实际加载目录后再恢复。
 - Claude Code 仍在使用旧缓存的插件——更新并 reload；
 - Codex 中计划没有出现在界面里——检查 `tools.update_plan.enabled = true`，新建会话后确认工具已暴露且镜像调用成功。单独写 Markdown 不会生成原生清单；CLI 原生事件与桌面实际显示需要分别验证；
 - Qoder 中应确认 Hook 已被信任/策略允许，并确认插件命令解析文档化的 `QODER_PLUGIN_ROOT`；OpenCode 需要确认 `opencode.json` 中的插件条目指向刷新后的安装。
@@ -428,7 +478,7 @@ Codex、Qoder 桌面和 Qoder CLI 可用 `doctor --host-observations` 分别报�
 python3 -m unittest discover -s tests -v
 python3 -m compileall -q scripts hooks tests
 claude plugin validate --strict .
-qodercli plugins validate .
+qoder plugins validate .
 ```
 
 发布检查还会运行随附的 Codex 技能与插件校验器。GitHub Actions 在 Linux、macOS、Windows 上运行 state 与 Hook 测试套件，并在 Linux 上运行固定版本的 Claude Code 校验。
@@ -447,9 +497,9 @@ claude plugin uninstall littlepowers@littlepowers
 claude plugin marketplace remove littlepowers
 ```
 
-Qoder CLI：在 `settings.json` 的 `enabledPlugins` 中禁用，或执行 `qodercli plugins marketplace remove littlepowers` 移除插件与 marketplace。
+Qoder CLI 使用 `qoder plugins uninstall littlepowers` 单独卸载此插件。
 
-OpenCode：从 `opencode.json` 的 `plugin` 数组中删除 `littlepowers@git+...` 条目并重启。
+OpenCode 从 `opencode.json` 的 `plugin` 数组中删除对应的本地或 Git 插件条目，然后重启。
 
 同时删除你手工复制到 `AGENTS.md` 或 `CLAUDE.md` 的片段。卸载不会删除 `.littlepowers`；只有在不再需要恢复记录并确认准确 workspace 后，才清理该目录。
 

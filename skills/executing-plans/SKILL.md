@@ -47,6 +47,12 @@ Concurrent mutation requires separate worktrees or equivalent native
 isolation; otherwise delegate only read-only investigation/review or continue
 single-agent.
 
+When an authorized native stage will check the finished edits, see
+[native workflow checks](../../references/native-workflows.md). At the normal
+checkpoint use the exact Plan Map task label. Capture `brief` before checks,
+then `review` the returned observations against the same revision and inputs.
+Only the coordinator integrates work and decides what still needs verification.
+
 Across each coherent outcome in the continuous implementation stream (not after
 every operation or tiny rollback step):
 

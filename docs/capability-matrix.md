@@ -1,14 +1,19 @@
 # Capability matrix
 
-**Reviewed:** 2026-10-17 (execution-efficiency additions; prior host evidence retains its original scope)
+**Reviewed:** 2026-12-12
 
-**Release:** 1.5.1
+**Release:** 1.8.0
 
 Littlepowers is checkpoint-assisted recovery. The table separates host events, durable state, and model behavior.
 
 | Situation | Mechanism | Expected behavior | Boundary |
 | --- | --- | --- | --- |
 | Startup or new session | `SessionStart` | Inject a bounded active-ledger snapshot | Hooks can be disabled or blocked by policy |
+| Supported fork or Qoder CLI `/new` | `SessionStart` with `fork` or `new` | Read the current Git root and revision, show a transfer pointer on a handed-off source | Missing or ambiguous cwd stays silent. No inherited coordinator role or approval |
+| Runtime mismatch | `doctor --host-observations` with optional `runtime` | Compare registered, cached, source and loaded versions with the script's own manifest | Observation only. Refresh conflicting installs in a new session |
+| Hook launch problem | `doctor --check-launcher` | Report the selected launcher's Python response or failure on the current PATH | Separate from ledger health and delivery in a running app |
+| Native stage returns results | [Read-only brief and review](../references/native-workflows.md) | Check the current task, host, root, revision, approved plan, files and evidence pairs | Missing or failed checks remain incomplete. Root verifies results independently |
+| Model, tool or task list changes | [Checklist reconciliation](../references/native-task-mirror.md) | Recheck tool exposure and list identity before proposing operations | No blind recreation from old receipts |
 | Resume, clear, or compaction | `SessionStart` | Reintroduce the last durable checkpoint | Work after the last checkpoint is not recoverable |
 | Ordinary next prompt | `UserPromptSubmit` | Inject workflow ID, revision, phase, objective, and next action | This is context, not forced control |
 | Same-turn steering | Host prompt handling plus reminder when the event fires | The router attempts to reconcile the message and continue | Littlepowers cannot prevent steering; use Codex Queue to defer a message |
@@ -63,14 +68,16 @@ Littlepowers is checkpoint-assisted recovery. The table separates host events, d
 
 - Queue is the reliable way to hold a follow-up until the current run finishes.
 - `/side` and `/btw` isolate unrelated questions.
-- `/goal` is not recommended alongside Littlepowers because it creates a second objective source.
+- On supported desktop builds [Persistent mode](https://learn.chatgpt.com/docs/long-running-work?surface=app)
+  can be enabled with `/persistent` or `/goal`. Reconcile any legacy Goal
+  objective with the approved plan. Neither mode can approve a phase,
+  delegate, override a pause or authorize an external action by itself.
 - Ultra may delegate automatically as a host mode. Littlepowers does not enable
   Ultra; when it initiates workers, it uses only the current callable native
   subagent tool after the Delegation Gate and exact user authorization.
-- When exposed, prefer the built-in `explorer` for bounded read-only discovery
-  and `worker` for isolated mutation. Use `default` or an already approved
-  custom agent only after checking its effective tools and sandbox; do not
-  create persistent agent definitions as an incidental delegation step.
+- Check [effective permissions](https://learn.chatgpt.com/docs/agent-configuration/subagents#approvals-and-sandbox-controls)
+  and isolation before every authorized role choice. A role name such as
+  `explorer` cannot establish a read-only sandbox.
 - Codex worker model and reasoning overrides are used only when the current
   spawn schema supports them and the bounded role justifies them. Inheritance
   remains the default. Prefer fresh context for isolation; use a bounded or
@@ -89,14 +96,17 @@ Littlepowers is checkpoint-assisted recovery. The table separates host events, d
   do not alter Sol, xhigh, max, or Ultra settings.
 - A timed callback is armed only for an explicit `windowed` policy and only when
   a same-task one-shot scheduling tool is actually callable. Hooks never schedule work.
-- Automatic Hook recovery checks only the already-discovered root's `.git`
-  marker. The guard adds no Git process, prompt inspection, or child scan and
-  does not inherit a non-Git manager ledger into every task launched there;
-  existing read-only root discovery may still call `git rev-parse`.
+- Automatic Hook recovery walks only ancestors of the event cwd. It stops
+  at the nearest checkout or ledger marker and requires a Git directory or
+  worktree marker file there. Discovery invokes no Git process. If a ledger
+  exists, the usual read-only Git tracking check uses the selected workspace's
+  index. A nested checkout cannot inherit its parent's ledger through Git
+  environment variables.
 
 ### Claude Code
 
-- Native resume, clear, and compaction events refresh the snapshot.
+- Native resume, clear, compaction and fork events refresh the snapshot.
+  Check the desktop engine independently of the installed terminal CLI.
 - Dynamic workflows may own a host execution script. Treat that script only as
   an adapter derived from the approved Littlepowers plan; the Littlepowers plan
   remains the sole product-scope authority.
@@ -129,10 +139,19 @@ Littlepowers is checkpoint-assisted recovery. The table separates host events, d
 - The optional runner requires an exact session UUID, sleeps once, invokes
   `claude -p --resume` at most once, discards output, and never retries or
   bypasses normal Claude permissions.
+  Runner `status` reports the exact `gate_outcome` separately from exit codes.
+  If a redirected resume cannot reach the intended session, recover manually.
 
 ### Qoder
 
-- Qoder CLI and the Qoder IDE share the plugin layout; install with `qodercli plugins install` or the IDE Marketplace panel.
+- Install with `qoder plugins install` or the IDE Marketplace panel. Reload
+  the CLI plugin with `/plugins reload` or restart. Use
+  `qoder plugins uninstall littlepowers` for a single plugin.
+- The [CLI](https://docs.qoder.com/cli/hooks) documents `source=new` for
+  `/new`. [IDE startup](https://docs.qoder.com/extensions/hooks) has its own
+  event shape. Verify desktop, IDE and CLI delivery separately. A
+  [Forge](https://docs.qoder.com/qoder/forge) stage may return observations.
+  The coordinator still owns acceptance and the ledger.
 - The hooks manifest resolves `${QODER_PLUGIN_ROOT:-${CLAUDE_PLUGIN_ROOT}}` so one file serves Claude Code and Qoder.
 - Current Qoder documentation defines `QODER_PLUGIN_ROOT` for plugin Hook
   subprocesses and documents `SessionStart`, `UserPromptSubmit`, and
@@ -143,9 +162,8 @@ Littlepowers is checkpoint-assisted recovery. The table separates host events, d
   bounded inherited-context task and beta Agent Teams only after a separate
   peer-coordination proposal. Teams are session-only.
 - Resolve current model/effort availability through `/model` or
-  `--list-models`; prefer Auto/inheritance and use exposed Efficient,
-  Performance, or Ultimate tiers only when the role and authorization justify
-  them. Do not encode the rolling provider catalog into the protocol.
+  `--list-models`. Prefer Auto or inheritance. Propose only currently exposed,
+  authorized tiers. Do not encode the rolling catalog into the protocol.
 - Every Qoder worker receives the complete task/ownership envelope. Enforce
   leaf depth with an `Agent` tool deny boundary, restrict tools for read-only
   work rather than relying on `permissionMode` alone, and require worktree or

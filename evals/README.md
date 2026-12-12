@@ -144,16 +144,27 @@ records authenticated Sol/max runs and the native leaf-boundary defect they
 exposed. To reproduce an explicit paid/account-backed evaluation, create a
 disposable directory with `mktemp -d /tmp/littlepowers-live.XXXXXX`, then use
 `python3 evals/run_codex_live.py --workspace <directory>/tiny --case tiny`.
-Select `--codex`, `--git`, `--model`, `--effort`, and `--sandbox` explicitly for
-the intended environment. `--case approval` parks a planning gate; a follow-up
+Select `--codex`, `--git` and `--sandbox` for the intended environment.
+The runner uses `--ignore-user-config` and leaves model, reasoning effort
+and multi-agent features to the controlled host by default. To reproduce a
+specific run, explicitly request `--model`, `--effort` or
+`--enable-multi-agent-v2` only if supported. A host refusal remains a failed
+run. The approval case should park a planning gate. A follow-up
 uses the reported exact session ID with `--resume`, `--case followup`, and
 `--prompt`. Each invocation defaults to a 600-second bound. These are source
 skill tests, not a substitute for installed-plugin and exact-tag smoke tests.
 
-## Minimal reports and sensitive diagnostics (1.4.3)
+## Minimal reports and sensitive diagnostics (1.8.0)
 
-The default report (`report_version: 2`) contains explicit run metadata, a
-validated session UUID for resume, and typed event summaries: event/item kinds,
+The default report (`report_version: 3`) separates `requested` from `observed`.
+For v2 consumers, read the former top-level model and effort under
+`requested`. An omitted request is null. The
+[Codex 0.177.3 exec JSONL schema](https://github.com/openai/codex/blob/rust-v0.177.3/codex-rs/exec/src/exec_events.rs)
+does not expose the effective model, effort or feature version. Those
+observations stay null even on exit 0. A completed collaboration call is
+an observed event, without implying any particular feature version or
+worker identity. The report includes a validated session UUID when available,
+event/item kinds,
 recognized statuses, numeric exit codes and usage counters. It omits command
 text/output, MCP and collaboration payloads, agent messages, file paths from
 events and raw error text. Unknown fields are dropped. This reduces accidental
