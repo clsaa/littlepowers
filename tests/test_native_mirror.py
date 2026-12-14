@@ -33,7 +33,8 @@ class NativeMirrorTests(unittest.TestCase):
         return data
 
     def test_host_capabilities_not_version_assumptions(self):
-        profiles = [("codex", ["update_plan"], "update_plan"),
+        profiles = [("antigravity", ["update_steps"], "update_steps"),
+                    ("codex", ["update_plan"], "update_plan"),
                     ("claude", self.data()["tools"], "tasks"),
                     ("qoder", self.data()["tools"], "tasks"),
                     ("claude", ["TodoWrite"], "TodoWrite"),
@@ -45,6 +46,20 @@ class NativeMirrorTests(unittest.TestCase):
                 data["tools"] = tools
                 self.assertEqual(mirror.project(data)["backend"], backend)
                 self.assertEqual(mirror.project(data)["status"], "ready")
+
+    def test_antigravity_update_steps_respects_12_step_limit(self):
+        data = self.data("antigravity")
+        data["tools"] = ["update_steps"]
+        data["tasks"] = [{"id": f"T{i}", "title": f"Step {i}", "status": "pending"} for i in range(1, 13)]
+        ok = mirror.project(data)
+        self.assertEqual(ok["backend"], "update_steps")
+        self.assertEqual(ok["status"], "ready")
+        data["tasks"].append({"id": "T13", "title": "Step 13", "status": "pending"})
+        over = mirror.project(data)
+        self.assertEqual(over["backend"], "update_steps")
+        self.assertEqual(over["status"], "unavailable")
+        self.assertEqual(over["operations"], [])
+        self.assertIn("12", over["reason"])
 
     def test_unavailable_and_unknown_list_never_generate_operations(self):
         for tools, observed in [([], []), (["TaskCreate"], []), (self.data()["tools"], None)]:
@@ -104,8 +119,8 @@ class NativeMirrorTests(unittest.TestCase):
         self.assertEqual(result["operations"], [])
 
     def test_bulk_manual_reordering_survives_model_switch_or_lost_receipt(self):
-        for host, tool in (("codex", "update_plan"), ("claude", "TodoWrite"),
-                           ("qoder", "TodoWrite"), ("opencode", "todowrite")):
+        for host, tool in (("antigravity", "update_steps"), ("codex", "update_plan"),
+                           ("claude", "TodoWrite"), ("qoder", "TodoWrite"), ("opencode", "todowrite")):
             for change in ({}, {"model": "new-model", "observation_source": "list-read"},
                            {"receipt": None}):
                 with self.subTest(host=host, change=change):

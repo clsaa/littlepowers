@@ -1,8 +1,8 @@
 # Model compatibility
 
-**Reviewed:** 2026-12-12
+**Reviewed:** 2026-12-14
 
-**Release:** 1.8.0
+**Release:** 1.9.0
 
 **Refresh trigger:** Recheck before release when any supported host version,
 model alias, worker schema, or Hook contract changes; otherwise recheck after
@@ -24,6 +24,7 @@ contradict process instructions; evaluate one default router at a time.
 
 | Client | Reference used for this release | What to verify in a session |
 | --- | --- | --- |
+| Antigravity (CLI, App 2.0, IDE) | Local `agy` CLI (`agy plugin validate`), Antigravity native plugin/hook specs | Root `plugin.json` and `hooks.json` discovery, `SessionStart` and `PreInvocation` (`invocationNum == 0`) protojson delivery, `update_steps` availability, and `doctor --host-observations` runtime identity |
 | Codex CLI and desktop | [CLI 0.177.3](https://github.com/openai/codex/releases/tag/rust-v0.177.3) and the local desktop App Server 0.177.1 | Loaded skill path, Hook trust, current model and tools, then recovery after [fork](https://learn.chatgpt.com/docs/hooks#sessionstart), compaction or handoff |
 | Claude Code | [CLI 2.1.346](https://github.com/anthropics/claude-code/releases/tag/v2.1.346) and the [desktop engine boundary](https://code.claude.com/docs/en/desktop#claude-code-version-in-the-code-tab) | Compare the loaded folder to the cache, check task tools by session type, and distinguish a [fork event](https://code.claude.com/docs/en/hooks#sessionstart) from an ordinary resume |
 | Qoder | [CLI 1.1.111](https://changelog.qoder.com/zh/cli), [IDE 1.44.1](https://changelog.qoder.com/zh/ide) and [desktop 0.6.9](https://changelog.qoder.com/zh/app) | Test each client separately. A visible registration or skill cannot establish automatic Hook delivery |
@@ -34,6 +35,10 @@ quality ranking. See the [release verification notes](releases/v1.8.0.md) for
 the actual test surfaces. A loopback endpoint can observe a client's request
 and return fixed responses. It supplies no evidence of model reasoning,
 availability to a specific account, UI rendering, elapsed model time or cost.
+
+### Antigravity
+
+Antigravity surfaces (`antigravity-cli`, `antigravity-app`, `antigravity-ide`) own ordinary model selection (`agy models` or Settings → Model Selection). Littlepowers inherits the active session model by default; only after exact delegation authorization may `invoke_subagent` specify `"flash_lite"`, `"flash"`, or `"pro"` when justified for a bounded worker role. Verify `update_steps`, `invoke_subagent`, `schedule`, and hook delivery independently in each Antigravity client surface.
 
 ### Codex
 
@@ -134,7 +139,8 @@ Selection remains host-relative:
   frontier/coordinator tier at high or xhigh when supported.
 
 Every proposal includes a validated Host Capability Snapshot. Maximum effort,
-Codex Ultra, Qoder Ultimate, Claude Agent Teams, and Qoder Agent Teams are never
+Codex Ultra, Qoder Ultimate, Claude Agent Teams, Qoder Agent Teams, and
+Antigravity Swarm are never
 automatic. Unsupported settings fall back to inheritance without cycling model
 aliases. The user authorizes one exact work unit; model selection never expands
 commit, push, PR, publish, deployment, destructive, secret, permission, or

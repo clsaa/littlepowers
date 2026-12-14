@@ -13,12 +13,13 @@ Use an available Python 3 launcher and the plugin's absolute `scripts/littlepowe
 
 - Claude Code expands `${CLAUDE_PLUGIN_ROOT}/scripts/littlepowers_state.py`.
 - Qoder CLI expands `${QODER_PLUGIN_ROOT}/scripts/littlepowers_state.py`.
-- In Codex or OpenCode, resolve `../../scripts/littlepowers_state.py` from this loaded `SKILL.md` path.
+- In Antigravity, Codex, or OpenCode, resolve `../../scripts/littlepowers_state.py` from this loaded `SKILL.md` path (Antigravity also provides `PLUGIN_ROOT` to plugin hooks).
 
 Do not assume the user's project contains `scripts/littlepowers_state.py`.
 
 Keep the loaded skill and script in the same plugin root. If a replacement removed either file, or current versions disagree, stop before editing or mutating the ledger. Do not continue from remembered instructions. Use these diagnostics only when needed.
 
+- Antigravity `agy plugin list` (or the Customizations page in Antigravity 2.0/IDE) shows installed plugins. Compare the loaded `SKILL.md` path and root `plugin.json` version independently.
 - Codex `codex plugin list --json` shows registration. Marketplace `source.url` or `source.path` can differ from the installed cache. Check the current session's loaded skill path or `skills/list`.
 - Claude Code `claude plugin list --json` may report `installPath` alongside `readFromFolder` and `folderVersion`. Compare the actual skill invocation and expanded plugin root with those observations.
 - Qoder CLI `qoder plugins list --json` (or `qodercli plugins list --json`) shows the installation. Check the session's skill path and expanded plugin root independently.
@@ -255,6 +256,8 @@ then park it again; a timer restart uses `park-review --replace` on the same
 open key. Ordinary ledger mutations are deterministically blocked while the
 gate is open.
 
+For Antigravity windowed gates, use the native `schedule` tool only when callable, with a one-shot `DurationSeconds` matching the stored deadline, `TimerCondition: "any"` so user intervention cancels it early, and `IsDaemon` omitted/false. The fixed callback prompt names only canonical root, workflow ID, and gate revision; never use an unbounded recurring cron.
+
 For Codex windowed gates, create a same-task one-shot Scheduled Task only when
 the host exposes a callable automation-management tool that can target the
 stored deadline and self-disable after one observation. Its fixed prompt names
@@ -321,7 +324,7 @@ ledger or silently replace the plan. Until an authenticated representative
 flow is recorded, describe this as protocol-compatible rather than
 orchestration-certified.
 
-For Codex Persistent, Claude Code workflows, Qoder Forge or a manual
+For Antigravity workflows (`run_workflow`, `/goal`, `/swarm`), Codex Persistent, Claude Code workflows, Qoder Forge or a manual
 OpenCode stage, use [native workflow checks](../../references/native-workflows.md)
 only when a host stage returns evidence for the current approved task.
 Reconcile corrections after compaction or a model switch. Continuous execution
@@ -336,7 +339,7 @@ top-level workflows in one checkout.
 
 Answer, review, diagnose, and plan requests without implementation unless the user also asks for changes. For requested local changes, edit and validate in scope. Commit, push, open a pull request, deploy, publish, broaden access, or perform another external write only when the user authorizes that action.
 
-In Codex, Queue defers a follow-up until the current run finishes; `/side` or `/btw` isolates unrelated questions. Littlepowers cannot change those settings or prevent same-turn steering. In Claude Code, use native resume, clear, and compaction behavior. Qoder CLI and OpenCode use their native session resume and continuation behavior. Do not recommend one harness's commands in another.
+In Codex, Queue defers a follow-up until the current run finishes; `/side` or `/btw` isolates unrelated questions. Littlepowers cannot change those settings or prevent same-turn steering. In Antigravity, Claude Code, Qoder CLI, and OpenCode, use their native session resume and continuation behavior. Do not recommend one harness's commands in another.
 
 ## Execution efficiency
 

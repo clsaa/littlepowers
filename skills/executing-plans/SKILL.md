@@ -92,8 +92,8 @@ ledger.
 
 For meaningful multi-step work, including Direct work, use
 [native-task-mirror](../../references/native-task-mirror.md). Update only on
-changed task status or recovery through the exposed tools (such as Codex
-`update_plan`), not every checkpoint. After resume/clear/compaction, reconcile
+changed task status or recovery through the exposed tools (such as Antigravity
+`update_steps` or Codex `update_plan`), not every checkpoint. After resume/clear/compaction, reconcile
 native rows and ownership before deciding to re-issue; never blindly overwrite
 manual edits or recreate missing tasks. Keep the final acceptance item pending
 until verification and successful ledger completion. Missing display tools do

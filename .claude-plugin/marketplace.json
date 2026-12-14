@@ -8,8 +8,8 @@
     {
       "name": "littlepowers",
       "source": "./",
-      "description": "A proportional planning, Outcome Lock, Review Lease, opt-in delegation, recovery, debugging, verification, and review protocol for Codex, Claude Code, Qoder, and OpenCode.",
-      "version": "1.8.0",
+      "description": "A proportional planning, Outcome Lock, Review Lease, opt-in delegation, recovery, debugging, verification, and review protocol for Antigravity, Codex, Claude Code, Qoder, and OpenCode.",
+      "version": "1.9.0",
       "author": {
         "name": "clsaa"
       }

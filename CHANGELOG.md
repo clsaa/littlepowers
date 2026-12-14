@@ -4,6 +4,23 @@ All notable changes are recorded here. The project follows [Semantic Versioning]
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-14
+
+### Added
+
+- Native Antigravity plugin support across Antigravity CLI (`agy`), Antigravity 2.0 App, and Antigravity IDE:
+  - Root `plugin.json` manifest (validated by `agy plugin validate .`) with optional unbundled rules (`assets/agents-snippet.md` remains opt-in).
+  - Root `hooks.json` registering read-only `SessionStart` and `PreInvocation` hooks through `./hooks/run-hook.cmd --antigravity`, with strict Antigravity protojson output (`injectSteps` / `{}`), stateless `invocationNum == 0` gating, and single-workspace fallback when `cwd` is omitted.
+  - `doctor --host-observations` support for `antigravity`, `antigravity-cli`, `antigravity-app`, and `antigravity-ide`, root `plugin.json` runtime identity matching, and `PreInvocation` hook observations.
+  - Native checklist mirror backend `update_steps` in `scripts/littlepowers_mirror.py` (with Antigravity's 12-step limit and `completed` ↔ `done` mapping guidance).
+  - Delegation snapshot host `antigravity` in `scripts/littlepowers_delegation.py` and host adapter guidance for `invoke_subagent`, `define_subagent`, and explicit-only `/swarm`.
+  - Native workflow stage check label `antigravity-workflow` in `scripts/littlepowers_native.py` for `run_workflow`, `/goal`, and `/swarm` stages.
+  - Review Lease `windowed` one-shot wake-up guidance using Antigravity's native `schedule` tool (`DurationSeconds` + `TimerCondition: "any"`).
+
+### Changed
+
+- Updated skills, references, capability/compatibility/security docs, and bilingual READMEs for Antigravity alongside Codex, Claude Code, Qoder, and OpenCode. Runtime ledger schema 4 and Outcome Lock protocol 1.3 are unchanged.
+
 ## [1.8.0] - 2026-12-12
 
 ### Added

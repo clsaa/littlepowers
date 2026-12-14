@@ -45,6 +45,7 @@ class DoctorObservationTests(unittest.TestCase):
         version = json.loads((root / "package.json").read_bytes())["version"]
         runtime = {"registered": version, "loaded": version, "loaded_root": str(root)}
         for host in (
+            "antigravity", "antigravity-cli", "antigravity-app", "antigravity-ide",
             "codex", "codex-cli", "codex-desktop", "claude", "claude-code", "claude-cli", "claude-desktop",
             "qoder-cli", "qoder-ide", "qoder-desktop", "opencode",
         ):
@@ -83,10 +84,11 @@ class DoctorObservationTests(unittest.TestCase):
             result = self.doctor(host=host, hook_injection=hook | {"session_source": source})
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn(f"host-event, SessionStart, {source}", result.stdout)
-        for event in ("SubagentStart", "PostCompact"):
-            self.assertEqual(self.doctor(hook_injection=hook | {"event": event}).returncode, 0)
+        for event in ("SubagentStart", "PostCompact", "PreInvocation"):
+            self.assertEqual(self.doctor(host="antigravity-cli", hook_injection=hook | {"event": event}).returncode, 0)
         for host, event, source in (
             ("qoder-cli", "SessionStart", "fork"), ("codex", "SessionStart", "new"),
+            ("antigravity-cli", "PreInvocation", "startup"),
             ("claude-cli", "UserPromptSubmit", "fork"), ("claude-cli", "SessionStart", []),
         ):
             result = self.doctor(host=host, hook_injection=hook | {"event": event, "session_source": source})

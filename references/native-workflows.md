@@ -6,6 +6,7 @@ Use this optional exchange when a host stage returns test or review results agai
 
 | Host label | Coordinator behavior |
 | --- | --- |
+| `antigravity-workflow` | Use for an explicitly authorized Antigravity `run_workflow`, `/goal`, or `/swarm` stage returning evidence against the current approved task. Recheck root, revision, and inputs independently; host orchestration never grants approval, ledger write access, or completion. |
 | `codex-persistent` | At a new turn, compaction or fork, reconcile the latest user message, root, checkpoint and review status. Persistent mode and legacy Goal supply no approval or permission to delegate. |
 | `claude-workflow` | Use an explicitly authorized Claude Code workflow stage. Recheck the current session's restrictions and tool availability after resuming. A background completion message cannot resolve a gate. |
 | `qoder-forge` | Map the selected Forge test or review stage to a task in the same approved plan. Recheck after a stage, model or worktree change. A separate Forge project needs its own explicit root. |

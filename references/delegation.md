@@ -100,7 +100,7 @@ Record exactly these launch facts:
 
 ```text
 Host capability
-- Host/mechanism: <codex|claude|qoder|other> / <native mechanism>
+- Host/mechanism: <antigravity|codex|claude|qoder|other> / <native mechanism>
 - Source/context: <tool-schema|host-command|approved-agent-definition> / <fresh|fork|team>
 - Effective model/effort: <inherit or current supported values>
 - Isolation/permission: <read-only|worktree|equivalent> / <enforced tool, sandbox, or host boundary>
@@ -146,6 +146,26 @@ continue single-agent; do not silently downgrade this gate to a prompt rule.
 
 Use only controls callable in the current runtime. Documentation about a host
 capability is not proof that the current task exposes it.
+
+### Antigravity
+
+- Prefer `invoke_subagent` with the built-in read-only `research` subagent
+  (sandboxed, no write or network tools) for isolated discovery/review, or a
+  bounded `define_subagent` definition with `EnableSubagentTools: false` for
+  enforced `tool-disabled` leaf depth (`EnableWriteTools: false` for read-only
+  work).
+- For concurrent mutation, require `Workspace: "share"` or `Workspace: "branch"`
+  isolation and keep the root coordinator as sole ledger writer, integrator, and
+  acceptance owner. Never use nested `agy` CLI invocations as workers.
+- Default `Model` to `"inherit"`. Propose `"flash_lite"`, `"flash"`, or `"pro"`
+  only when the role has a concrete cost/quality reason and the user authorizes
+  it.
+- Treat `swarm` (`/swarm`) strictly as `team` mode: never call `swarm`
+  unprompted or automatically; require explicit user `/swarm` invocation and a
+  separate team boundary proposal, treated as session-only with root-only ledger
+  ownership.
+- Antigravity does not expose a `SubagentStart` hook event, so the complete
+  worker ownership envelope in the launch prompt is mandatory.
 
 ### Codex
 
@@ -237,8 +257,8 @@ role has a concrete quality/cost reason and the proposal tells the user.
 | Architecture, security, migration, adversarial review | Frontier/current coordinator tier | High or xhigh when supported |
 
 Use Low only for mechanical enumeration with a deterministic output. Never
-select maximum effort, Codex Ultra, Qoder Ultimate, Claude Agent Teams, or
-Qoder Agent Teams automatically; an explicit proposal and user authorization
+select maximum effort, Codex Ultra, Qoder Ultimate, Claude Agent Teams,
+Qoder Agent Teams, or Antigravity Swarm automatically; an explicit proposal and user authorization
 are required even when the host offers them.
 Provider model names and aliases change, so resolve them from the current host
 instead of hard-coding one into the protocol. If the requested pair is absent,

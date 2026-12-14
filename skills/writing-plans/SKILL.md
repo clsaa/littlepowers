@@ -63,8 +63,8 @@ reason to shrink scope or demand a passing result before reviewing the repair.
 
 The Markdown plan file is the durable source of truth. For a meaningful
 multi-step plan, read [native-task-mirror](../../references/native-task-mirror.md)
-and mirror stable task IDs through the actually exposed native tools (Codex
-`update_plan`, Claude/Qoder Task or Todo tools, OpenCode todo). Keep execution
+and mirror stable task IDs through the actually exposed native tools (Antigravity
+`update_steps`, Codex `update_plan`, Claude/Qoder Task or Todo tools, OpenCode todo). Keep execution
 items pending until approval. Tool availability, not the host name or Plan mode
 alone, determines support; missing tools require an explicit unavailable notice.
 

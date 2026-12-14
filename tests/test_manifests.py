@@ -43,7 +43,7 @@ class ManifestTests(unittest.TestCase):
 
         self.assertEqual(codex["name"], "littlepowers")
         self.assertEqual(claude["name"], "littlepowers")
-        self.assertEqual(codex["version"], "1.8.0")
+        self.assertEqual(codex["version"], "1.9.0")
         self.assertEqual(claude["version"], codex["version"])
         self.assertEqual(claude["repository"], codex["repository"])
         self.assertIn("Claude Code", codex["description"])
@@ -126,10 +126,61 @@ class ManifestTests(unittest.TestCase):
         )
         self.assertIn("QODER_PLUGIN_ROOT", hook_source)
 
+    def test_antigravity_manifest_and_hooks_match_native_spec(self) -> None:
+        codex = read_json(ROOT / ".codex-plugin" / "plugin.json")
+        manifest = read_json(ROOT / "plugin.json")
+        allowed_fields = {
+            "name",
+            "displayName",
+            "version",
+            "description",
+            "author",
+            "homepage",
+            "repository",
+            "logo",
+            "suggestedPrompts",
+            "disabled",
+        }
+        self.assertFalse(set(manifest) - allowed_fields)
+        self.assertEqual(manifest["name"], "littlepowers")
+        self.assertEqual(manifest["displayName"], "Littlepowers")
+        self.assertEqual(manifest["version"], codex["version"])
+        self.assertEqual(manifest["repository"], codex["repository"])
+        self.assertIn("Antigravity", manifest["description"])
+        self.assertLessEqual(len(manifest["suggestedPrompts"]), 3)
+        self.assertFalse((ROOT / "rules").exists())
+
+        hooks = read_json(ROOT / "hooks.json")
+        self.assertEqual(set(hooks), {"littlepowers"})
+        spec = hooks["littlepowers"]
+        self.assertEqual(set(spec), {"SessionStart", "PreInvocation"})
+        for event in ("SessionStart", "PreInvocation"):
+            with self.subTest(event=event):
+                handlers = spec[event]
+                self.assertEqual(len(handlers), 1)
+                handler = handlers[0]
+                self.assertEqual(handler["type"], "command")
+                self.assertEqual(handler["timeout"], 5)
+                self.assertIn("run-hook.cmd", handler["command"])
+                self.assertIn("--antigravity", handler["command"])
+
+        for name in ("README.md", "README.zh-CN.md"):
+            body = (ROOT / name).read_text(encoding="utf-8")
+            for token in (
+                "docs/releases/v1.9.0.md",
+                "agy plugin validate",
+                "agy plugin install",
+                "agy plugin uninstall littlepowers",
+                "PreInvocation",
+                "update_steps",
+            ):
+                self.assertIn(token, body, (name, token))
+        self.assertTrue((ROOT / "docs/releases/v1.9.0.md").is_file())
+
     def test_opencode_plugin_registers_skills_and_injects_read_only(self) -> None:
         package = read_json(ROOT / "package.json")
         self.assertEqual(package["name"], "littlepowers")
-        self.assertEqual(package["version"], "1.8.0")
+        self.assertEqual(package["version"], "1.9.0")
         self.assertEqual(package["main"], ".opencode/plugins/littlepowers.js")
         self.assertEqual(package["type"], "module")
         self.assertNotIn("dependencies", package)
@@ -761,7 +812,7 @@ class ManifestTests(unittest.TestCase):
         self.assertIn("cannot force a model", readme)
         self.assertIn("UserPromptSubmit", readme)
         self.assertIn("coordinator is the only ledger writer", readme)
-        self.assertIn("v1.8.0", readme)
+        self.assertIn("v1.9.0", readme)
         self.assertIn("Outcome Lock protocol 1.3", readme)
         self.assertIn("Review Lease", readme)
         self.assertIn("one continuous stream", readme)
@@ -792,8 +843,8 @@ class ManifestTests(unittest.TestCase):
             ROOT / "evals" / "results" / "2026-08-21-v1.4.0-alpha.1.md"
         ).read_text(encoding="utf-8")
 
-        self.assertIn("Release:** 1.8.0", capability)
-        self.assertIn("Release:** 1.8.0", compatibility)
+        self.assertIn("Release:** 1.9.0", capability)
+        self.assertIn("Release:** 1.9.0", compatibility)
         self.assertIn("Outcome Coverage Gate", capability)
         self.assertIn("`debugging-systematically`", capability)
         self.assertIn("`verifying-work`", capability)
@@ -825,7 +876,7 @@ class ManifestTests(unittest.TestCase):
     def test_native_workflow_release_stays_opt_in_and_bilingual(self) -> None:
         for name in ("README.md", "README.zh-CN.md"):
             body = (ROOT / name).read_text(encoding="utf-8")
-            for text in ("docs/releases/v1.8.0.md", "littlepowers-qoder-v1.8.0.zip",
+            for text in ("docs/releases/v1.9.0.md", "littlepowers-qoder-v1.9.0.zip",
                          "references/native-workflows.md", "/plugins reload", "/persistent",
                          "qoder plugins uninstall littlepowers", "--check-launcher", "gate_outcome",
                          "opencode debug skill", "littlepowers/.opencode/plugins/littlepowers.js"):

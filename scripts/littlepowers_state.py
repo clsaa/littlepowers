@@ -103,6 +103,7 @@ MAX_PROJECT_ROOT_LENGTH = 2_048
 MAX_PROJECT_LABEL_LENGTH = 80
 MAX_DOCTOR_OBSERVATION_BYTES = 8 * 1024
 DOCTOR_HOSTS = (
+    "antigravity", "antigravity-cli", "antigravity-app", "antigravity-ide",
     "codex", "codex-cli", "codex-desktop", "claude", "claude-code", "claude-cli", "claude-desktop",
     "qoder-desktop", "qoder-cli", "qoder-ide", "opencode",
 )
@@ -6256,7 +6257,12 @@ def _runtime_identity(host: str, versions: dict[str, str]) -> str:
     """Compare observations to this script's own manifest. Never open input paths."""
     plugin = Path(__file__).resolve().parents[1]
     family = host.split("-")[0]
-    manifest = plugin / ("package.json" if family == "opencode" else f".{family}-plugin/plugin.json")
+    if family == "antigravity":
+        manifest = plugin / "plugin.json"
+    elif family == "opencode":
+        manifest = plugin / "package.json"
+    else:
+        manifest = plugin / f".{family}-plugin/plugin.json"
     script = None
     try:
         with manifest.open("rb") as stream:
@@ -6359,7 +6365,7 @@ def read_doctor_observations(root: Path, stream: BinaryIO) -> dict[str, Any]:
         if not isinstance(status, str) or row["source"] not in allowed_sources.get(status, ()):
             raise StateError(f"invalid doctor observation source or status for {key}")
         if key == "hook_injection":
-            if row["event"] not in ("SessionStart", "PostCompact", "UserPromptSubmit", "SubagentStart"):
+            if row["event"] not in ("SessionStart", "PostCompact", "UserPromptSubmit", "SubagentStart", "PreInvocation"):
                 raise StateError("invalid doctor Hook observation event")
             if status != "blocked" and (
                 not isinstance(row["workflow_id"], str)

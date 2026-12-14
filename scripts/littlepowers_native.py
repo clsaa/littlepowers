@@ -12,7 +12,7 @@ from typing import Any, BinaryIO
 import littlepowers_state as ledger
 
 
-HOSTS = ("codex-persistent", "claude-workflow", "qoder-forge", "opencode")
+HOSTS = ("antigravity-workflow", "codex-persistent", "claude-workflow", "qoder-forge", "opencode")
 MAX_REPORT_BYTES = 256 * 1024
 
 

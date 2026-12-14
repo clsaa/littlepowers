@@ -7,16 +7,19 @@
 
 [简体中文](README.zh-CN.md)
 
-[Download v1.8.0](https://github.com/clsaa/littlepowers/releases/tag/v1.8.0) · [Install](#install-the-local-v180-package) · [Upgrade](#update-and-roll-back)
+[Download v1.9.0](https://github.com/clsaa/littlepowers/releases/tag/v1.9.0) · [Install](#install-the-local-v190-package) · [Upgrade](#update-and-roll-back)
 
-**[v1.8.0](docs/releases/v1.8.0.md)** recovers a current
-checkpoint on supported forks and Qoder CLI `/new`, distinguishes loaded
-plugins from cached copies, and checks native stage results against the
-approved plan. [Native workflow checks](references/native-workflows.md)
-are optional for Codex Persistent, Claude Code workflows, Qoder Forge and
-manual OpenCode runs. Only the coordinator can accept results.
+**[v1.9.0](docs/releases/v1.9.0.md)** adds native Antigravity support (root
+`plugin.json` and `hooks.json` with strict protojson `SessionStart` and
+`invocationNum == 0`-gated `PreInvocation`, `update_steps` checklist mirroring,
+`invoke_subagent`/`define_subagent`/`swarm` delegation boundaries,
+`antigravity-workflow` native checks, `schedule` one-shot Review Lease wake-up,
+and `doctor` surface diagnostics) while preserving full Codex, Claude Code,
+Qoder, and OpenCode compatibility. [Native workflow checks](references/native-workflows.md)
+are optional for Antigravity workflows, Codex Persistent, Claude Code workflows,
+Qoder Forge and manual OpenCode runs. Only the coordinator can accept results.
 
-Littlepowers is a proportional planning, recovery, and engineering-discipline protocol for Codex, Claude Code, Qoder, and OpenCode. It helps an agent shape consequential work before coding, recover the last durable checkpoint after an interruption, debug from evidence, review material changes, verify completion at the actual impact scope, and opt into native subagents only when parallel work is likely to pay for itself.
+Littlepowers is a proportional planning, recovery, and engineering-discipline protocol for Antigravity, Codex, Claude Code, Qoder, and OpenCode. It helps an agent shape consequential work before coding, recover the last durable checkpoint after an interruption, debug from evidence, review material changes, verify completion at the actual impact scope, and opt into native subagents only when parallel work is likely to pay for itself.
 
 It is inspired by [Superpowers](https://github.com/obra/superpowers), but it is an independent implementation with no runtime dependency or affiliation.
 
@@ -55,7 +58,8 @@ All routes bind the latest request and any approved parent PRD, interaction flow
 Tracked work uses Outcome Lock protocol 1.3. A reviewed Contract records stable `OUT-###` IDs and explicit parent-source digests; a Plan Map must map every active ID to tasks and evidence before execution; a Verification Record keeps work-unit compliance, approved-outcome fidelity, and code quality independent. Schema 4 combines those checks with a persisted Review Lease and blocks execution on drift, incomplete coverage, or an unresolved gate. It cannot infer a requirement that was omitted from the reviewed Contract, so route review still owns semantic completeness.
 
 When the host exposes its native checklist tool, tracked steps can be mirrored
-through it (Codex `update_plan`, or OpenCode's todo tool). Codex 0.152.0+ requires
+through it (Antigravity `update_steps`, Codex `update_plan`, Claude/Qoder Task
+or Todo tools, or OpenCode's todo tool). Codex 0.152.0+ requires
 the plan-tool opt-in described below. The Markdown plan remains the durable
 source of truth; tool availability and actual UI rendering must be verified.
 
@@ -66,7 +70,7 @@ Three complementary skills apply only when their conditions are present:
 - **Lightweight review** gives separate work-unit compliance, approved-outcome fidelity, and code-quality verdicts for requested reviews, delegated integrations, shared milestones, or material rollback risk. Tiny isolated edits may use focused self-review.
 
 These skills do not by themselves create agents, choose models, require
-mandatory TDD, or expose hidden reasoning. Codex, Claude Code, Qoder, and
+mandatory TDD, or expose hidden reasoning. Antigravity, Codex, Claude Code, Qoder, and
 OpenCode discover the same implementation.
 
 Delegation is a separate, default-off gate. Littlepowers evaluates it at most
@@ -82,8 +86,8 @@ risk, and a single-agent fallback. No worker starts before exact work-unit
 authorization.
 
 Authorized workers are leaf agents. Inheritance is the default model/effort
-choice; maximum effort, Codex Ultra, Qoder Ultimate, Claude Agent Teams, and
-Qoder Agent Teams are never selected automatically. Codex, Claude Code, and
+choice; maximum effort, Codex Ultra, Qoder Ultimate, Claude Agent Teams,
+Qoder Agent Teams, and Antigravity Swarm are never selected automatically. Antigravity, Codex, Claude Code, and
 Qoder use only controls exposed by the current native worker interface.
 Concurrent mutation requires worktrees or equivalent isolation. The root
 coordinator remains the sole ledger writer, integrator, acceptance owner,
@@ -96,8 +100,8 @@ All tracked routes use a worktree-local `.littlepowers/state.json` ledger. The s
 Three read-only hook boundaries expose that ledger to the host:
 
 - `SessionStart` refreshes the checkpoint at startup, resume, clear, compaction, supported forks and Qoder CLI `/new`. Forks and new conversations inherit no authority. Reconcile the root and any handoff before continuing.
-- `UserPromptSubmit` provides a shorter reminder before each supported prompt.
-- `SubagentStart` marks the parent workflow as coordinator-owned and read-only for workers.
+- `UserPromptSubmit` (and Antigravity `PreInvocation` gated on `invocationNum == 0`) provides a shorter reminder before each supported prompt.
+- `SubagentStart` marks the parent workflow as coordinator-owned and read-only for workers on hosts that expose it (on Antigravity and OpenCode, the full launch-prompt ownership envelope carries this boundary).
 
 The root coordinator is the only ledger writer. A stale revision fails instead of overwriting newer state.
 
@@ -138,7 +142,7 @@ No background loop or extra model call is introduced. See the
 
 Outcome Lock and Review Lease deterministically reject drift, missing declared IDs, invalid scope state, incomplete declared fidelity, stale gate replay, and false completion transitions. They cannot force a model to extract every meaning from free-form prose, prevent same-turn steering, override the latest user request, infer silence without inspecting the latest visible conversation, or make an active task hot-load a replacement plugin. Automatic Hook recovery is intentionally unavailable for a non-Git ledger root; use the state CLI explicitly there. In Codex, use Queue when a follow-up must wait for the current run to finish.
 
-Hooks may be disabled by trust settings or organization policy. Host wake-up is optional: Codex requires a callable same-task one-shot Scheduled Task capability, Claude Code requires the optional exact-session runner, and Qoder/OpenCode currently resume manually. A lost callback leaves the durable gate intact. Current Qoder documentation defines `QODER_PLUGIN_ROOT` and the SessionStart, UserPromptSubmit, and SubagentStart events. Every authorized worker still carries its full ownership envelope because Hook delivery is optional defense in depth, not launch authority. Recovery can only return to the last checkpoint that was written. One worktree supports one active top-level workflow; use another worktree for independent concurrent work. In Claude dynamic workflows, keep the approved Littlepowers plan as the sole product-scope authority and use the host workflow only as its execution adapter.
+Hooks may be disabled by trust settings or organization policy. Host wake-up is optional: Antigravity uses a same-conversation one-shot `schedule` timer (`TimerCondition: "any"`) when callable, Codex requires a callable same-task one-shot Scheduled Task capability, Claude Code requires the optional exact-session runner, and Qoder/OpenCode currently resume manually. A lost callback leaves the durable gate intact. Current Qoder documentation defines `QODER_PLUGIN_ROOT` and the SessionStart, UserPromptSubmit, and SubagentStart events. Every authorized worker still carries its full ownership envelope because Hook delivery is optional defense in depth, not launch authority. Recovery can only return to the last checkpoint that was written. One worktree supports one active top-level workflow; use another worktree for independent concurrent work. In Claude dynamic workflows, keep the approved Littlepowers plan as the sole product-scope authority and use the host workflow only as its execution adapter.
 
 ### Parallel worktree overview
 
@@ -169,33 +173,69 @@ See the [capability matrix](docs/capability-matrix.md) for exact boundaries.
 
 ## Requirements
 
-- Codex, Claude Code, Qoder CLI or the Qoder IDE, or OpenCode
+- Antigravity (CLI `agy`, Antigravity 2.0 App, or Antigravity IDE), Codex, Claude Code, Qoder CLI or the Qoder IDE, or OpenCode
 - Python 3.9 or later
 - Git Bash on Windows for the shared plugin hook launcher
 
-## Install the local v1.8.0 package
+## Install the local v1.9.0 package
 
-Extract [`littlepowers-v1.8.0.zip`](https://github.com/clsaa/littlepowers/releases/download/v1.8.0/littlepowers-v1.8.0.zip) to a stable location. Choose just the
+Extract [`littlepowers-v1.9.0.zip`](https://github.com/clsaa/littlepowers/releases/download/v1.9.0/littlepowers-v1.9.0.zip) to a stable location. Choose just the
 commands for your host. The outer folder provides a local Codex marketplace.
-The nested `littlepowers` folder is the plugin. If a marketplace with the
+The nested `littlepowers` folder is the plugin (with root `plugin.json` and
+`hooks.json` for Antigravity). If a marketplace with the
 same name already exists, follow [update and rollback](#update-and-roll-back)
-at a new session boundary. Use [SHA256SUMS](https://github.com/clsaa/littlepowers/releases/download/v1.8.0/SHA256SUMS) to verify either archive.
+at a new session boundary. Use [SHA256SUMS](https://github.com/clsaa/littlepowers/releases/download/v1.9.0/SHA256SUMS) to verify either archive.
 
 ```bash
+# Antigravity (CLI / App 2.0 / IDE)
+agy plugin install /absolute/path/littlepowers-v1.9.0/littlepowers
+
 # Codex
-codex plugin marketplace add /absolute/path/littlepowers-v1.8.0
+codex plugin marketplace add /absolute/path/littlepowers-v1.9.0
 codex plugin add littlepowers@littlepowers
 
 # Claude Code
-claude plugin marketplace add /absolute/path/littlepowers-v1.8.0/littlepowers
+claude plugin marketplace add /absolute/path/littlepowers-v1.9.0/littlepowers
 claude plugin install littlepowers@littlepowers
 
 # Qoder CLI
-qoder plugins install /absolute/path/littlepowers-v1.8.0/littlepowers
+qoder plugins install /absolute/path/littlepowers-v1.9.0/littlepowers
 ```
 
-For Qoder desktop use the separate [`littlepowers-qoder-v1.8.0.zip`](https://github.com/clsaa/littlepowers/releases/download/v1.8.0/littlepowers-qoder-v1.8.0.zip).
+For Qoder desktop use the separate [`littlepowers-qoder-v1.9.0.zip`](https://github.com/clsaa/littlepowers/releases/download/v1.9.0/littlepowers-qoder-v1.9.0.zip).
 Review the hooks and start a fresh session.
+
+## Install in Antigravity
+
+Antigravity CLI (`agy`), Antigravity 2.0 App, and Antigravity IDE discover the same native plugin layout from the repository root (`plugin.json`, `hooks.json`, and `skills/*/SKILL.md`).
+
+For an exact release, install a tag-pinned checkout:
+
+```bash
+git clone --depth 1 --branch v1.9.0 \
+  https://github.com/clsaa/littlepowers.git \
+  /absolute/path/littlepowers-v1.9.0
+agy plugin validate /absolute/path/littlepowers-v1.9.0
+agy plugin install /absolute/path/littlepowers-v1.9.0
+```
+
+Alternatively, place the checkout under `~/.gemini/config/plugins/littlepowers/` (global) or register it via `.agents/plugins.json` (workspace). Start a new conversation and verify the 11 skills and `littlepowers` hook bundle are enabled in `agy plugin list` or the Customizations page.
+
+Invoke the router:
+
+```text
+Use the using-littlepowers skill to design and build this feature end to end. Use the full brainstorm, spec, design, and plan path.
+```
+
+Inspect recovery state:
+
+```text
+Use the managing-littlepowers skill to run doctor and show the active workflow.
+```
+
+Littlepowers intentionally does not bundle an always-on `rules/AGENTS.md` inside the plugin so repository-wide routing remains opt-in and avoids colliding with other workflow plugins. Copy [the optional AGENTS.md snippet](assets/agents-snippet.md) into the project's `AGENTS.md` (or `GEMINI.md`) when you want default routing.
+
+In Antigravity, root `hooks.json` registers read-only `SessionStart` and `PreInvocation` handlers using strict Antigravity protojson (`injectSteps` or `{}`), gating `PreInvocation` statelessly on `invocationNum == 0`. Tracked steps mirror through `update_steps` (up to 12 steps) when exposed. Opt-in delegation uses `invoke_subagent` / `define_subagent` (with `EnableSubagentTools: false` for leaf enforcement and `Workspace: "share" | "branch"` for isolated mutation), while `/swarm` requires explicit team authorization. Explicit `windowed` Review Gates may arm a single non-daemon `schedule` one-shot timer with `TimerCondition: "any"`.
 
 ## Install in Codex
 
@@ -221,7 +261,7 @@ changes this setting without permission.
 Pin the exact release tag.
 
 ```bash
-codex plugin marketplace add clsaa/littlepowers --ref v1.8.0
+codex plugin marketplace add clsaa/littlepowers --ref v1.9.0
 codex plugin add littlepowers@littlepowers
 ```
 
@@ -252,10 +292,10 @@ and respect pauses, corrections and open reviews in either mode.
 For an exact release, use a tag-pinned local marketplace checkout:
 
 ```bash
-git clone --depth 1 --branch v1.8.0 \
+git clone --depth 1 --branch v1.9.0 \
   https://github.com/clsaa/littlepowers.git \
-  /absolute/path/littlepowers-v1.8.0
-claude plugin marketplace add /absolute/path/littlepowers-v1.8.0
+  /absolute/path/littlepowers-v1.9.0
+claude plugin marketplace add /absolute/path/littlepowers-v1.9.0
 claude plugin install littlepowers@littlepowers
 ```
 
@@ -293,17 +333,17 @@ when the exact background session or tool restrictions cannot be restored.
 
 Qoder CLI and the Qoder IDE share the same plugin layout.
 
-For Qoder desktop, import [`littlepowers-qoder-v1.8.0.zip`](https://github.com/clsaa/littlepowers/releases/download/v1.8.0/littlepowers-qoder-v1.8.0.zip)
+For Qoder desktop, import [`littlepowers-qoder-v1.9.0.zip`](https://github.com/clsaa/littlepowers/releases/download/v1.9.0/littlepowers-qoder-v1.9.0.zip)
 through **Extensions → Add plugin → Import plugin**. Open a
 local workspace in a new task to use workspace recovery.
 
 For an exact release, install a tag-pinned checkout:
 
 ```bash
-git clone --depth 1 --branch v1.8.0 \
+git clone --depth 1 --branch v1.9.0 \
   https://github.com/clsaa/littlepowers.git \
-  /absolute/path/littlepowers-v1.8.0
-qoder plugins install /absolute/path/littlepowers-v1.8.0
+  /absolute/path/littlepowers-v1.9.0
+qoder plugins install /absolute/path/littlepowers-v1.9.0
 ```
 
 For a local checkout, run `qoder plugins install /path/to/littlepowers`.
@@ -332,7 +372,7 @@ to the existing `plugin` array in `opencode.json`. Replace the example path.
 
 ```json
 {
-  "plugin": ["file:///absolute/path/littlepowers-v1.8.0/littlepowers/.opencode/plugins/littlepowers.js"]
+  "plugin": ["file:///absolute/path/littlepowers-v1.9.0/littlepowers/.opencode/plugins/littlepowers.js"]
 }
 ```
 
@@ -340,7 +380,7 @@ For a published Git tag, use this entry instead.
 
 ```json
 {
-  "plugin": ["littlepowers@git+https://github.com/clsaa/littlepowers.git#v1.8.0"]
+  "plugin": ["littlepowers@git+https://github.com/clsaa/littlepowers.git#v1.9.0"]
 }
 ```
 
@@ -434,10 +474,9 @@ The router receives the latest user request and treats it as authoritative. It d
 Checkpoint and finish or pause before changing the installation. If the loaded
 path disappears or versions disagree, stop using that task. Registry entries,
 marketplace sources and installed caches can differ. Start a new session,
-confirm one loaded root and reread its skills before writing. v1.7.0 and
-v1.8.0 share schema 4 and protocol 1.3. To roll back, reinstall the known
-v1.7.0 package in a new session and recheck `context`. It lacks fork and
-`/new` recovery, so inspect the ledger manually at those boundaries.
+confirm one loaded root and reread its skills before writing. v1.8.0 and
+v1.9.0 share schema 4 and protocol 1.3. To roll back, reinstall the known
+v1.8.0 package in a new session and recheck `context`.
 
 Schema 4 migration is deterministic and creates one exact
 `.littlepowers/archive/<timestamp>-<workflow>-r<revision>-pre-schema4-v<schema>.json`
@@ -447,41 +486,51 @@ Review Gate and pause or finish the task, restore that exact pre-schema4 schema-
 archive as `state.json`, then install the older runtime. Never edit or downgrade
 the live ledger in place, and never hot-replace the plugin inside an active task.
 
-The examples below upgrade an existing installation to `v1.8.0`. To roll back,
-replace the tag and checkout paths with `v1.7.0`. Start a new session afterwards.
+The examples below upgrade an existing installation to `v1.9.0`. To roll back,
+replace the tag and checkout paths with `v1.8.0`. Start a new session afterwards.
+
+For Antigravity, replace the installed plugin directory from a tagged checkout:
+
+```bash
+git clone --depth 1 --branch v1.9.0 \
+  https://github.com/clsaa/littlepowers.git \
+  /absolute/path/littlepowers-v1.9.0
+agy plugin uninstall littlepowers
+agy plugin install /absolute/path/littlepowers-v1.9.0
+```
 
 For Codex, replace the pinned marketplace reference.
 
 ```bash
 codex plugin remove littlepowers@littlepowers
 codex plugin marketplace remove littlepowers
-codex plugin marketplace add clsaa/littlepowers --ref v1.8.0
+codex plugin marketplace add clsaa/littlepowers --ref v1.9.0
 codex plugin add littlepowers@littlepowers
 ```
 
 For Claude Code, use a separate checkout of the desired tag as the marketplace:
 
 ```bash
-git clone --depth 1 --branch v1.8.0 \
+git clone --depth 1 --branch v1.9.0 \
   https://github.com/clsaa/littlepowers.git \
-  /absolute/path/littlepowers-v1.8.0
+  /absolute/path/littlepowers-v1.9.0
 claude plugin uninstall littlepowers@littlepowers
 claude plugin marketplace remove littlepowers
-claude plugin marketplace add /absolute/path/littlepowers-v1.8.0
+claude plugin marketplace add /absolute/path/littlepowers-v1.9.0
 claude plugin install littlepowers@littlepowers
 ```
 
 For Qoder CLI, install the same tagged checkout directly:
 
 ```bash
-git clone --depth 1 --branch v1.8.0 \
+git clone --depth 1 --branch v1.9.0 \
   https://github.com/clsaa/littlepowers.git \
-  /absolute/path/littlepowers-v1.8.0
+  /absolute/path/littlepowers-v1.9.0
 qoder plugins uninstall littlepowers
-qoder plugins install /absolute/path/littlepowers-v1.8.0
+qoder plugins install /absolute/path/littlepowers-v1.9.0
 ```
 
-For OpenCode, set the Git plugin URL suffix to `#v1.8.0`, refresh its package
+For OpenCode, set the Git plugin URL suffix to `#v1.9.0`, refresh its package
 cache if necessary, and restart OpenCode.
 After any host change, open a new task/session, confirm all eleven skills, and
 run the management skill's `doctor`; do not treat plugin reload as ledger
@@ -522,7 +571,7 @@ without an effective tool/depth boundary, delegation stays single-agent.
 
 ## Troubleshooting
 
-For Codex, Claude Code, Qoder and OpenCode, `doctor --host-observations` can report
+For Antigravity, Codex, Claude Code, Qoder and OpenCode, `doctor --host-observations` can report
 registration, skill discovery, and actual Hook delivery from the current
 session. See the [management skill](skills/managing-littlepowers/SKILL.md) for
 the bounded input format and the recovery path when the host task list is unavailable.
@@ -540,6 +589,7 @@ Run the management skill's `doctor` flow first. Common causes:
 - A timed callback was not armed because this Codex surface lacks same-task one-shot scheduling, the Claude session UUID was unavailable, or Qoder/OpenCode requires manual resume. The durable gate remains recoverable.
 - A plugin cache changed during an active task. Resume in a fresh session after confirming the loaded root.
 - Claude Code still uses an older cached plugin; update and reload it.
+- In Antigravity, confirm `agy plugin validate /path/to/littlepowers` succeeds, root `plugin.json` and `hooks.json` are present at the plugin root, and `PreInvocation` / `SessionStart` hooks are enabled in Customizations.
 - In Codex, check `tools.update_plan.enabled = true` and actual tool exposure in a new session, then confirm a native mirror call succeeded. Writing Markdown alone does not render a checklist. CLI native events and desktop visual verification are separate evidence.
 - In Qoder, confirm Hook trust/policy and that the plugin command resolves the documented `QODER_PLUGIN_ROOT`; in OpenCode, confirm the plugin entry in `opencode.json` points at a refreshed install.
 
@@ -550,6 +600,7 @@ The [capability matrix](docs/capability-matrix.md) distinguishes expected limita
 ```bash
 python3 -m unittest discover -s tests -v
 python3 -m compileall -q scripts hooks tests
+agy plugin validate .
 claude plugin validate --strict .
 qoder plugins validate .
 ```
@@ -574,6 +625,12 @@ scope selection or automatic host Hook loading. Upgrade at a fresh task/session 
 an active workflow.
 
 ## Uninstall
+
+Antigravity:
+
+```bash
+agy plugin uninstall littlepowers
+```
 
 Codex:
 

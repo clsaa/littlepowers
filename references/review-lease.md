@@ -127,6 +127,18 @@ Whole-workflow cancellation remains available and clears the gate safely.
 
 Wake-up is optional and never changes eligibility.
 
+### Antigravity
+
+For a valid windowed gate, arm at most one same-conversation one-shot timer
+with the native `schedule` tool when callable: set `DurationSeconds` to match
+the stored deadline, set `TimerCondition: "any"` so user intervention cancels
+it early, and leave `IsDaemon` omitted/false. The fixed callback prompt names
+only the canonical root, workflow ID, and gate revision; on wakeup, inspect the
+latest visible conversation, rerun `review-status`, and resolve only when still
+eligible and uninterrupted. Never approximate a one-shot gate with an unbounded
+recurring `CronExpression`. If `schedule` is unavailable or the session ends,
+remain parked for manual resume.
+
 ### Codex
 
 For a valid windowed gate, use a same-task one-shot Scheduled Task only when

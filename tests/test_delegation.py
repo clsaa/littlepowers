@@ -38,6 +38,29 @@ class DelegationSnapshotTests(unittest.TestCase):
         profiles = (
             snapshot(),
             snapshot(
+                host="antigravity",
+                mechanism="invoke_subagent:research",
+                capability_source="tool-schema",
+                permission_boundary="sandbox-read-only",
+            ),
+            snapshot(
+                host="antigravity",
+                mechanism="define_subagent:worker",
+                capability_source="tool-schema",
+                isolation="worktree",
+                permission_boundary="worktree",
+                mutation=True,
+            ),
+            snapshot(
+                host="antigravity",
+                mechanism="swarm",
+                capability_source="tool-schema",
+                context_mode="team",
+                permission_boundary="tool-restricted",
+                durability="session-only",
+                team_boundary_declared=True,
+            ),
+            snapshot(
                 host="codex",
                 mechanism="native-subagent:worker",
                 context_mode="fork",

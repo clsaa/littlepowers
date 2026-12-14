@@ -12,7 +12,7 @@ import littlepowers_state as ledger
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts/littlepowers_native.py"
-HOSTS = ("codex-persistent", "claude-workflow", "qoder-forge", "opencode")
+HOSTS = ("antigravity-workflow", "codex-persistent", "claude-workflow", "qoder-forge", "opencode")
 
 
 class NativeWorkflowTests(unittest.TestCase):

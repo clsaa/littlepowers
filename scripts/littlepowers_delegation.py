@@ -16,7 +16,7 @@ from typing import Any
 
 
 SNAPSHOT_VERSION = 1
-ALLOWED_HOSTS = frozenset({"codex", "claude", "qoder", "other"})
+ALLOWED_HOSTS = frozenset({"antigravity", "codex", "claude", "qoder", "other"})
 ALLOWED_CONTEXT_MODES = frozenset({"fresh", "fork", "team"})
 ALLOWED_CAPABILITY_SOURCES = frozenset(
     {"tool-schema", "host-command", "approved-agent-definition"}

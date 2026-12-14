@@ -9,6 +9,7 @@ from uuid import UUID
 
 MAX_BYTES = 262144
 MAX_ROWS = 200
+MAX_UPDATE_STEPS = 12
 STATUSES = {"pending", "in_progress", "completed"}
 
 
@@ -69,7 +70,9 @@ def project(data):
         raise ValueError("tools must be an explicit list of callable tool names")
     tools = set(tools)
     backend = None
-    if host == "codex" and "update_plan" in tools:
+    if host == "antigravity" and "update_steps" in tools:
+        backend = "update_steps"
+    elif host == "codex" and "update_plan" in tools:
         backend = "update_plan"
     elif host in {"claude", "qoder"}:
         if {"TaskCreate", "TaskUpdate", "TaskList", "TaskGet"} <= tools:
@@ -95,6 +98,9 @@ def project(data):
               "reason": "native checklist tools not exposed", "operations": [], "desired": desired}
     if backend is None:
         return result
+    if backend == "update_steps" and len(desired) > MAX_UPDATE_STEPS:
+        result["reason"] = f"update_steps supports at most {MAX_UPDATE_STEPS} steps"
+        return result
     if data.get("observed") is None:
         result["reason"] = "current native checklist is unknown; do not overwrite or create blindly"
         return result
@@ -111,7 +117,7 @@ def project(data):
             if field in prior:
                 text(prior[field], field)
         old_backend = receipt.get("backend")
-        if old_backend not in ("tasks", "TodoWrite", "todowrite", "update_plan"):
+        if old_backend not in ("tasks", "TodoWrite", "todowrite", "update_plan", "update_steps"):
             raise ValueError("invalid receipt backend")
         if old_backend != backend and source is None:
             raise ValueError("receipt belongs to another backend")

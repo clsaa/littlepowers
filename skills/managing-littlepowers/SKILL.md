@@ -11,7 +11,7 @@ Resolve `<state-cli>` as follows:
 
 - Claude Code expands `${CLAUDE_PLUGIN_ROOT}/scripts/littlepowers_state.py`.
 - Qoder CLI expands `${QODER_PLUGIN_ROOT}/scripts/littlepowers_state.py`.
-- In Codex or OpenCode, resolve `../../scripts/littlepowers_state.py` from this loaded `SKILL.md` path.
+- In Antigravity, Codex, or OpenCode, resolve `../../scripts/littlepowers_state.py` from this loaded `SKILL.md` path.
 
 If that path disappeared or versions disagree, stop. Follow `using-littlepowers` at a new task or session boundary after refreshing. Registry, marketplace, cache and loaded paths may differ. Never switch scripts within an active task.
 
@@ -21,7 +21,8 @@ For loading diagnostics, check the native
 plugin registry, the current session's skill list or invocation, and actual
 Hook delivery independently. Use `doctor --host-observations` with a bounded
 JSON object on stdin when those observations are available. Include `host`
-(`codex`, `codex-cli`, `codex-desktop`, `claude`, `claude-code`, `claude-cli`, `claude-desktop`,
+(`antigravity`, `antigravity-cli`, `antigravity-app`, `antigravity-ide`,
+`codex`, `codex-cli`, `codex-desktop`, `claude`, `claude-code`, `claude-cli`, `claude-desktop`,
 `qoder-desktop`, `qoder-ide`, `qoder-cli`, or `opencode`), `version`, and the exact canonical
 `workspace_root`. Omitted rows report `not observed`.
 
@@ -45,7 +46,7 @@ JSON object on stdin when those observations are available. Include `host`
   For `SessionStart`, optionally include `session_source` (such as `fork` on
   Claude or Codex, `new` on Qoder CLI, or `compact`). A transferred source
   requires the source ID and revision and reports `Hook handoff` separately.
-  Other events include `UserPromptSubmit`, `SubagentStart` and legacy
+  Other events include `PreInvocation`, `UserPromptSubmit`, `SubagentStart` and legacy
   `PostCompact`. Only report observations the host actually exposed.
 
 Supply only the documented fields and current-session observations. The CLI

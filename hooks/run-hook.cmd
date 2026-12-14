@@ -2,24 +2,25 @@
 @echo off
 REM Cross-platform launcher for the Littlepowers Python SessionStart hook.
 set "HOOK_SCRIPT=%~dp0session-start.py"
-set "HOOK_PROBE="
-if "%~1"=="--check-python" set "HOOK_PROBE=--check-python"
+set "HOOK_ARG="
+if "%~1"=="--check-python" set "HOOK_ARG=--check-python"
+if "%~1"=="--antigravity" set "HOOK_ARG=--antigravity"
 
 where py >nul 2>nul
 if %ERRORLEVEL% equ 0 (
-    py -3 -I -B "%HOOK_SCRIPT%" %HOOK_PROBE%
+    py -3 -I -B "%HOOK_SCRIPT%" %HOOK_ARG%
     exit /b
 )
 
 where python3 >nul 2>nul
 if %ERRORLEVEL% equ 0 (
-    python3 -I -B "%HOOK_SCRIPT%" %HOOK_PROBE%
+    python3 -I -B "%HOOK_SCRIPT%" %HOOK_ARG%
     exit /b
 )
 
 where python >nul 2>nul
 if %ERRORLEVEL% equ 0 (
-    python -I -B "%HOOK_SCRIPT%" %HOOK_PROBE%
+    python -I -B "%HOOK_SCRIPT%" %HOOK_ARG%
     exit /b
 )
 

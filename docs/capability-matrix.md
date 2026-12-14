@@ -1,8 +1,8 @@
 # Capability matrix
 
-**Reviewed:** 2026-12-12
+**Reviewed:** 2026-12-14
 
-**Release:** 1.8.0
+**Release:** 1.9.0
 
 Littlepowers is checkpoint-assisted recovery. The table separates host events, durable state, and model behavior.
 
@@ -15,7 +15,7 @@ Littlepowers is checkpoint-assisted recovery. The table separates host events, d
 | Native stage returns results | [Read-only brief and review](../references/native-workflows.md) | Check the current task, host, root, revision, approved plan, files and evidence pairs | Missing or failed checks remain incomplete. Root verifies results independently |
 | Model, tool or task list changes | [Checklist reconciliation](../references/native-task-mirror.md) | Recheck tool exposure and list identity before proposing operations | No blind recreation from old receipts |
 | Resume, clear, or compaction | `SessionStart` | Reintroduce the last durable checkpoint | Work after the last checkpoint is not recoverable |
-| Ordinary next prompt | `UserPromptSubmit` | Inject workflow ID, revision, phase, objective, and next action | This is context, not forced control |
+| Ordinary next prompt | `UserPromptSubmit` / Antigravity `PreInvocation` (`invocationNum == 0`) | Inject workflow ID, revision, phase, objective, and next action | This is context, not forced control; Antigravity debounces follow-up tool rounds statelessly on `invocationNum == 0` |
 | Same-turn steering | Host prompt handling plus reminder when the event fires | The router attempts to reconcile the message and continue | Littlepowers cannot prevent steering; use Codex Queue to defer a message |
 | Status or side question | Router guidance plus persisted Review Lease | Answer, then return to the recorded action; an open gate keeps its stored policy and is not silently consumed | Model compliance remains probabilistic |
 | Long-running status | Bounded `progress` plus checkpoints | Report a named milestone or acceptance-check count, then continue | Littlepowers does not infer percentages or replace project-management systems |
@@ -38,6 +38,7 @@ Littlepowers is checkpoint-assisted recovery. The table separates host events, d
 | Explicit wait duration and fallback | `windowed` Review Lease | Store one UTC deadline; after it, require an observed-no-intervention audit and recheck all invariants | Before the deadline it is ineligible; intervention or uncertainty cancels automatic continuation |
 | Explicit “do not ask/stop” for an unchanged objective | `unattended` Review Lease | Recheck the artifact and Outcome Lock boundaries, then continue through execution | “End-to-end” alone does not select this policy |
 | Open Review Gate plus correction, hold, or replacement | `cancel-review` or exact `--replace` | Cancel automatic authority before changing work, or replace only the same artifact and reset its window | An unrelated artifact cannot overwrite the gate |
+| Antigravity timed Review Gate | Optional native `schedule` one-shot timer (`TimerCondition: "any"`) | Arm only when `schedule` is callable with one-shot `DurationSeconds`; user intervention cancels it early | No capability or ended session means remain parked for manual resume; never approximate with an unbounded recurring cron |
 | Codex timed Review Gate | Optional same-task one-shot Scheduled Task | Arm only when the current surface exposes a callable exact capability; recheck once and self-terminate | No capability means remain parked; never approximate with an unbounded recurring task |
 | Claude Code timed Review Gate | Optional exact-session Python runner | One detached sleep and at most one normal `claude -p --resume <session>` invocation | Requires the canonical session UUID; no retry, output persistence, permission bypass, or model override |
 | Qoder/OpenCode timed Review Gate | Shared schema-4 state and manual resume | Render waiting/eligible state and continue manually after rechecking | No verified exact-session scheduler in this release |
@@ -63,6 +64,16 @@ Littlepowers is checkpoint-assisted recovery. The table separates host events, d
 | Review too large for one reliable pass | Partition by trust, state ownership, or rollback boundary | Review exact partitions, then aggregate shared-interface acceptance once | Without a separate authorized Delegation Gate this remains single-agent; broad tests are not duplicated |
 
 ## Host-specific controls
+
+### Antigravity
+
+- Native plugin discovery uses the repository root `plugin.json` and root `hooks.json` (Antigravity does not stage `hooks/hooks.json` for native plugins). Install via `agy plugin install /path/to/littlepowers` (or place under `~/.gemini/config/plugins/littlepowers/` or `.agents/plugins/littlepowers/`), and validate with `agy plugin validate .`.
+- `hooks.json` registers `SessionStart` and `PreInvocation` through `./hooks/run-hook.cmd --antigravity`. The hook speaks strict Antigravity protojson (`injectSteps` with nested `systemMessage` or `{}` when silent), gates `PreInvocation` strictly on `invocationNum == 0`, stays read-only and stateless, and never reads `transcriptPath` or `lastUserInput`.
+- Antigravity does not bundle `rules/AGENTS.md` inside the plugin so repository-wide routing stays opt-in via `assets/agents-snippet.md` and does not conflict with other routers.
+- When `update_steps` is exposed, `scripts/littlepowers_mirror.py` (`host="antigravity"`) plans bulk checklist updates (up to 12 steps, mapping canonical `completed` ↔ Antigravity `done`; plans over 12 steps stay in the plan/ledger without truncation).
+- After exact work-unit authorization, prefer `invoke_subagent` (`research` for read-only sandboxed work, or `define_subagent` with `EnableSubagentTools: false` for enforced `tool-disabled` leaf depth and `Workspace: "share" | "branch"` for concurrent mutation). `Model` defaults to `"inherit"`. `/swarm` is treated strictly as session-only `team` mode requiring explicit user invocation and separate proposal. Because Antigravity has no `SubagentStart` hook, the complete worker ownership envelope is mandatory in every launch prompt.
+- For `run_workflow`, `/goal`, or `/swarm` stage outputs, use `scripts/littlepowers_native.py --host antigravity-workflow` to check returned evidence against the approved Plan Map while keeping the root coordinator as sole ledger writer and acceptance owner.
+- For an explicit `windowed` Review Gate, arm at most one same-conversation `schedule` one-shot timer (`DurationSeconds`, `TimerCondition: "any"`, non-daemon); never use an unbounded recurring `CronExpression`.
 
 ### Codex
 
@@ -185,7 +196,7 @@ Littlepowers is checkpoint-assisted recovery. The table separates host events, d
 
 - Several active top-level workflows in one worktree.
 - Recovery without Python 3 or, on Windows, Git Bash.
-- Cursor, Pi, or another harness compatibility layer beyond Codex, Claude Code, Qoder, and OpenCode.
+- Cursor, Pi, or another harness compatibility layer beyond Antigravity, Codex, Claude Code, Qoder, and OpenCode.
 - A guarantee that every model follows every recovery reminder.
 - Automatic Littlepowers delegation without an exact user-authorized work unit.
 - Guaranteed model/effort overrides when the current host, provider, or

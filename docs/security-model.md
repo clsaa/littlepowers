@@ -1,8 +1,8 @@
 # Security model
 
-**Reviewed:** 2026-12-12
+**Reviewed:** 2026-12-14
 
-**Release:** 1.8.0
+**Release:** 1.9.0
 
 ## Assets and trust boundary
 
@@ -60,21 +60,22 @@ prompt, artifact content, credential, or model output.
 
 ## Executable surfaces
 
-`hooks/run-hook.cmd` launches `hooks/session-start.py` for three read-only events:
+`hooks/run-hook.cmd` launches `hooks/session-start.py` for read-only lifecycle events:
 
-- `SessionStart`;
-- `UserPromptSubmit`;
-- `SubagentStart`.
+- Claude Code, Codex, and Qoder (`hooks/hooks.json`): `SessionStart`, `UserPromptSubmit`, and `SubagentStart` (emitting `hookSpecificOutput`).
+- Antigravity (root `hooks.json` with `--antigravity`): `SessionStart` and `PreInvocation` (emitting strict Antigravity protojson `injectSteps` or `{}` when silent, with `PreInvocation` gated statelessly on `invocationNum == 0` so tool-call rounds do not re-inject reminders or touch the ledger).
 
 The hook reads event metadata and, for automatic recovery, the ledger only when
 the nearest checkout or ledger boundary has a `.git` directory or regular
-worktree marker file. A non-Git manager root remains addressable by explicit
+worktree marker file. In Antigravity mode, if `cwd` is absent, a single unambiguous
+absolute existing directory in `workspacePaths` may be used; multiple workspace
+paths stay silent. A non-Git manager root remains addressable by explicit
 CLI commands. Recovery checks only markers in the cwd and its ancestors,
 independent of inherited Git environment variables. On an existing ledger,
 the Git tracking check uses the workspace's own index with optional locks
-disabled. The Hook does not inspect prompt text or transcript paths,
+disabled. The Hook does not inspect prompt text (`lastUserInput`) or `transcriptPath`,
 scan children or siblings, write state, call the
-network, or start agents. It emits nothing when no eligible unfinished
+network, or start agents. It emits nothing (or `{}` in Antigravity protojson mode) when no eligible unfinished
 workflow exists. Invalid state produces a fixed stderr diagnostic and exit code
 0 so the coding session can continue.
 
